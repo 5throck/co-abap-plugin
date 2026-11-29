@@ -987,7 +987,7 @@
       "name": "project-review",
       "scope": "root",
       "capability": "project-review",
-      "content_hash": "0193167933931b10",
+      "content_hash": "f96e4ffe3a4c26d3",
       "version": "1.3.2",
       "mirrors": [
         "skills/project-review/SKILL.md",

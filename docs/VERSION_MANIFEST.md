@@ -1,6 +1,6 @@
 # VERSION_MANIFEST.md
 
-**Generated**: 2026-11-29T23:03:18.458Z
+**Generated**: 2026-11-29T23:08:49.387Z
 **Manifest Version**: 1.0
 **Location**: docs/VERSION_MANIFEST.md
 
@@ -10,7 +10,7 @@
 
 - **Agents**: 24
 - **Skills**: 49
-- **Scripts**: 120 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Scripts**: 119 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 19
 
 ---
@@ -19,30 +19,30 @@
 
 | Name | File | Tier | Model | Last Modified |
 |------|------|------|-------|---------------|
-| architect | agents/architect.md | high | claude-opus-5-5 | 2026-09-26 |
-| automation-engineer | agents/automation-engineer.md | medium | claude-sonnet-5-5 | N/A |
-| co-analyst | agents/co-analyst.md | medium | claude-sonnet-5-5 | 2026-09-26 |
-| code-writer | agents/code-writer.md | low | claude-haiku-5-5 | 2026-09-26 |
-| contract-gate-engineer | agents/contract-gate-engineer.md | medium | claude-sonnet-5-5 | N/A |
-| dba | agents/dba.md | medium | claude-sonnet-5-5 | 2026-09-26 |
-| design-system-lead | agents/design-system-lead.md | medium | claude-sonnet-5-5 | N/A |
-| devops-admin | agents/devops-admin.md | medium | claude-sonnet-5-5 | 2026-09-26 |
-| fi-analyst | agents/fi-analyst.md | medium | claude-sonnet-5-5 | 2026-09-26 |
-| fiori-developer | agents/fiori-developer.md | medium | claude-sonnet-5-5 | 2026-09-26 |
-| form-expert | agents/form-expert.md | medium | claude-sonnet-5-5 | 2026-09-26 |
-| gui-scripter | agents/gui-scripter.md | low | claude-haiku-5-5 | 2026-09-26 |
-| i18n-specialist | agents/i18n-specialist.md | medium | claude-sonnet-5-5 | 2026-11-10 |
-| interface-expert | agents/interface-expert.md | medium | claude-sonnet-5-5 | 2026-09-26 |
-| le-analyst | agents/le-analyst.md | medium | claude-sonnet-5-5 | 2026-09-26 |
-| mm-analyst | agents/mm-analyst.md | medium | claude-sonnet-5-5 | 2026-09-26 |
-| pm | agents/pm.md | medium | claude-sonnet-5-5 | 2026-10-03 |
-| pp-analyst | agents/pp-analyst.md | medium | claude-sonnet-5-5 | 2026-09-26 |
-| read-only-analyst | agents/read-only-analyst.md | medium | claude-sonnet-5-5 | 2026-10-03 |
-| sap-investigator | agents/sap-investigator.md | medium | claude-sonnet-5-5 | 2026-09-26 |
-| schema-inspector | agents/schema-inspector.md | medium | claude-sonnet-5-5 | 2026-09-26 |
-| sd-analyst | agents/sd-analyst.md | medium | claude-sonnet-5-5 | 2026-09-26 |
-| security-monitor | agents/security-monitor.md | low | claude-haiku-5-5 | 2026-09-26 |
-| test-runner | agents/test-runner.md | low | claude-haiku-5-5 | 2026-09-26 |
+| architect | agents/architect.md | high | claude-opus-5-5 | 2026-11-29 |
+| automation-engineer | agents/automation-engineer.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| co-analyst | agents/co-analyst.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| code-writer | agents/code-writer.md | low | claude-haiku-5-5 | 2026-11-29 |
+| contract-gate-engineer | agents/contract-gate-engineer.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| dba | agents/dba.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| design-system-lead | agents/design-system-lead.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| devops-admin | agents/devops-admin.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| fi-analyst | agents/fi-analyst.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| fiori-developer | agents/fiori-developer.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| form-expert | agents/form-expert.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| gui-scripter | agents/gui-scripter.md | low | claude-haiku-5-5 | 2026-11-29 |
+| i18n-specialist | agents/i18n-specialist.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| interface-expert | agents/interface-expert.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| le-analyst | agents/le-analyst.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| mm-analyst | agents/mm-analyst.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| pm | agents/pm.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| pp-analyst | agents/pp-analyst.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| read-only-analyst | agents/read-only-analyst.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| sap-investigator | agents/sap-investigator.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| schema-inspector | agents/schema-inspector.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| sd-analyst | agents/sd-analyst.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| security-monitor | agents/security-monitor.md | low | claude-haiku-5-5 | 2026-11-29 |
+| test-runner | agents/test-runner.md | low | claude-haiku-5-5 | 2026-11-29 |
 
 ---
 
@@ -165,7 +165,6 @@
 | handbook-sync-audit.ts | 1.0.0 | scripts/handbook/handbook-sync-audit.ts | fs, path |
 | install-bun.ts | 1.0.1 | scripts/co-abap/install-bun.ts | bun |
 | install-vsp.ts | 1.2.0 | scripts/co-abap/install-vsp.ts | bun, crypto, fs, path |
-| lifecycle-l3-baseline.test.ts | 1.0.0 | scripts/tests/lifecycle-l3-baseline.test.ts | bun:test, fs, os, path |
 | lifecycle-sync-audit.ts | 1.24.0 | scripts/lifecycle-sync-audit.ts | child_process, crypto, fs, js-yaml, path, process |
 | lint-instructions.ts | 1.0.0 | scripts/lint-instructions.ts | fs, path |
 | md-to-ooxml.ts | 1.2.0 | scripts/md-to-ooxml.ts | fs, path |
