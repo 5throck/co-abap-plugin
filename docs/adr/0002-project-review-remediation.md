@@ -3,9 +3,9 @@
 - **Status:** Accepted
 - **Date:** 2026-09-26
 - **Decider:** PM
-- **Related design:** [2026-09-26 Project Review Remediation Design](../designs/2026-09-26-project-review-remediation-design.md)
-- **Related decision:** [DEC-20260926-01](../decisions/DEC-20260926-01.md)
-- **Review evidence:** [2026-09-26 Project Review](../reports/2026-09-26-project-review-full.md)
+- **Related design:** 2026-09-26 Project Review Remediation Design (workspace-side artifact; not carried in this repo)
+- **Related decision:** DEC-20260926-01 (workspace-side artifact; not carried in this repo)
+- **Review evidence:** 2026-09-26 Project Review (workspace-side artifact; not carried in this repo)
 
 ## Context
 
