@@ -54,6 +54,20 @@ catches that class mechanically, not by agent effort.
 Run the validator battery and record results — this is (a) the report's Baseline
 section and (b) the reference for classifying findings as `script-gap` later.
 
+**Detached L3 project** (no `templates/`, with `.claude/template-version.txt` and
+`docs/context.md`): run the local consolidated baseline:
+
+```bash
+bun scripts/review-baseline.ts
+```
+
+It runs only delivered, applicable L3 checks and reports `validate-templates` and
+`propagate-to-templates` as **N/A** because they require the L0 template source tree.
+Do not treat unavailable L0 tooling as a pass or failure. The lifecycle audit likewise
+reports an explicit **[SKIP]** for L0-owned skill-review freshness and lifecycle records:
+L3 copies inherit that reviewed evidence from their L0 SSOT, and local upgrade commits
+are delivery events rather than unreviewed authoring changes.
+
 One-shot consolidated runner (T-20260912-030): `bun scripts/review-baseline.ts` —
 runs the six validators below in read-only mode with a PASS/FAIL summary
 (`--quiet` for summary only). Individual commands:

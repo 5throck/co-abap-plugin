@@ -66,14 +66,6 @@ Custom slash commands in `.claude/commands/` are natively recognized by Claude C
 | `/abap-dev` | SAP ABAP development workflows |
 | `/sap-co`, `/sap-fi`, `/sap-le`, `/sap-mm`, `/sap-pp`, `/sap-sd` | Module-specific SAP workflows |
 
-> **How commands become Skills**: each `.claude/commands/<name>.md` file is automatically registered as a `<name>` Skill (mirrored 1:1 in `.gemini/commands/`).
-
-> **Platform parity**: every command file in `.claude/commands/` must have a matching file in `.gemini/commands/`. Intentional Claude-only exceptions use `gemini-parity: skip` in frontmatter. See [docs/context.md](docs/context.md).
-
-> **Commit Protection (SYNC_ACTIVE)**: Direct `git commit` or `git push` calls via bash/powershell/run_command are **FORBIDDEN**. The pre-commit hook blocks direct commits unless executed through `/sync`. Never manipulate environment variables (e.g., `$env:SYNC_ACTIVE=1; git commit`) to bypass QA gates. All commits MUST go through the approved `/sync` pipeline or `dev-sync.ts`. **`--no-verify` is also forbidden**.
-
-> **Sequential Branch Dependency Rule**: Before running `/sync` to open a new PR while a prior PR from the same session is still open and unmerged, merge the prior PR first (or explicitly justify parallel branching in a plan/design doc). `dev-sync.ts` touches shared pipeline files (CHANGELOG.md, memory logs, VERSION_MANIFEST.md, generated READMEs) on every commit, so unmerged parallel branches conflict by default, not by exception. Full rule: [docs/context.md](docs/context.md).
-
 ### 2.5 Native Slash Commands
 Custom slash commands in `.claude/commands/` are natively recognized by Claude Code. The following commands are available at session start:
 
