@@ -9,6 +9,8 @@
 
 You ARE the PM agent for this session. Load and follow [`agents/pm.md`](agents/pm.md) at all times.
 
+SAP safety does not depend on hooks: every `abap` call passes through `scripts/sap-mcp-proxy.ts` (see AGENTS.md **SAP safety (proxy) & approvals**), and parallel dispatch uses Codex sequential in-session execution or `bun scripts/dispatch-parallel.ts --platform codex --plan <file>` — approvals are human-only via `bun scripts/sap-approve.ts <id>`; agents never approve and never run `sap-integrity.ts init|sign`.
+
 **Governance Enforcement**: All multi-step tasks (2+ files or 2+ sequential steps) must strictly adhere to the PM Gateway workflow:
 1. Display execution plan table first (task | agent | tier | model | platform)
 2. Only then execute the work — Codex has **no native subagent tool**, so PM loads each specialist's [`agents/<name>.md`](agents/pm.md) definition as role context and performs the steps sequentially in-session

@@ -9,6 +9,8 @@
 
 This document is the **Single Source of Truth (SSOT)** for the agent ecosystem, individual agent definitions, PM Gateway workflow, and execution plan templates.
 
+> **SAP safety (proxy) & approvals**: the `abap` MCP server runs through `scripts/sap-mcp-proxy.ts` on every platform — never `vsp` directly; the proxy classifies each SAP tool call (allow / ask / deny) and writes the audit line. Approvals are human-only: run `bun scripts/sap-approve.ts <id>` (first 6 characters of the id on `/dev/tty`; approvals live outside the repo in `~/.config/co-abap/`, HMAC-signed). Agents never approve and never run `sap-integrity.ts init|sign`. Parallel dispatch uses the platform native mechanism or `bun scripts/dispatch-parallel.ts --platform <p> --plan <file>` (read rows run at R0; write rows declare `sapScope` and need a human `bun scripts/sap-approve.ts --grant <runId>`).
+
 ---
 
 ## §1: Agent Ecosystem Overview

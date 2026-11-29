@@ -255,6 +255,8 @@ Load project files at session start using the `@` syntax:
 
 Use `--mode hyperfocused` for all Gemini sessions. In hyperfocused mode all 101 MCP operations are accessible via `sap_execute`; the single entry point reduces tool-selection hallucinations without restricting capability.
 
+The `abap` server in `.gemini/settings.json` launches through `scripts/sap-mcp-proxy.ts` (never `vsp` directly): the proxy classifies each SAP tool call (allow / ask / deny) and writes the audit line; approvals are human-only via `bun scripts/sap-approve.ts <id>`. Parallel dispatch uses `bun scripts/dispatch-parallel.ts --platform gemini --plan <file>`.
+
 ```bash
 vsp mcp --mode hyperfocused
 ```

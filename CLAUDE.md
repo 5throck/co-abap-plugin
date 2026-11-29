@@ -91,6 +91,7 @@ Custom slash commands in `.claude/commands/` are natively recognized by Claude C
 ### 3. MCP Configurations & Absolute Resolving
 Config file: `.mcp.json` (project root) - auto-loaded by both the CLI and the Desktop App. `enableAllProjectMcpServers: true` is set in `.claude/settings.local.json` to activate the abap MCP server.
 * **Path Resolving**: relative paths (e.g., `./server` or `python scripts/mcp.py`) are automatically resolved by Claude Code relative to the individual project's root folder. When defining commands inside `.mcp.json`, always keep command executable paths relative to the project directory for portable cross-platform runs.
+* **Single enforcement point**: the `abap` MCP server is launched through `scripts/sap-mcp-proxy.ts`, never `vsp` directly — the proxy classifies every SAP tool call (allow / ask / deny) and writes the audit line; approvals are human-only via `bun scripts/sap-approve.ts <id>`.
 
 <!-- COMMON-CLAUDE:START -->
 > **Mandatory**: Read [`AGENTS.md`](AGENTS.md) first and follow its content in every task. It is the SSOT registry for the agent roster, PM Gateway workflow, tier model, skill resolution priority, and universal baseline behaviors; this file carries platform-specific behavior only.

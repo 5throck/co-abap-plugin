@@ -1,12 +1,17 @@
 [features]
 codex_hooks = true
 
+sandbox_mode = "workspace-write"
+approval_policy = "on-request"
+
 [mcp_servers.abap]
+command = "bun"
 args = [
+    "scripts/sap-mcp-proxy.ts",
+    "--",
     "--mode",
     "hyperfocused",
 ]
-command = "./vsp"
 
 [mcp_servers.abap.env]
 SAP_ALLOWED_PACKAGES = "Z*,$TMP,$ZADT_VSP,$VSP_ADT"
