@@ -4,8 +4,9 @@
 
 | Date | Summary |
 |------|---------|
-| [2026-11-12](2026-11-12.md) | chore(trail): migrate graft to trail and remove retired pm-gateway-workflow doc. Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> |
-| [2026-11-10](2026-11-10.md) | chore(skills): remove stale /meeting command stubs (retired 2026-09-26; workspace-root T-20261109-003) |
+| [2026-11-30](2026-11-30.md) | chore(upgrade): template 0.10.0 → 0.32.2 wave — no grants, CLAUDE.md s3 conflict preserved per adjudication (owner option a) |
+| 2026-11-12 | chore(trail): migrate graft to trail and remove retired pm-gateway-workflow doc. Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> |
+| 2026-11-10 | chore(skills): remove stale /meeting command stubs (retired 2026-09-26; workspace-root T-20261109-003) |
 | 2026-10-03 | chore: upgrade template to 0.10.0 |
 | 2026-09-26 | --help |
 | 2026-09-20 | chore(graft): track .ignore for graft card searchability; regenerate VERSION_MANIFEST |

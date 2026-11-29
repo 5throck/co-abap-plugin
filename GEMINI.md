@@ -120,8 +120,8 @@ The High/Medium/Low tier concept and its usage rules are the Single Source of Tr
 
 #### Cost Optimization (3-Tier Model Strategy)
 The High/Medium/Low tier concept and its usage rules are the Single Source of Truth in [AGENTS.md §3.6 3-Tier Strategy](AGENTS.md#36-3-tier-strategy). Gemini/Antigravity's model-ID mapping (overridden per subagent invocation when appropriate):
-- **High-tier** → `gemini-3.1-pro` (Parameter: `thinking_level="medium"`)
-- **Medium-tier** → `gemini-3.8-flash` (no thinking parameter)
+- **High-tier** → `gemini-4-carbon`
+- **Medium-tier** → `gemini-4-hydrogen` (no thinking parameter)
 - **Low-tier** → `gemini-3.8-flash` (no thinking parameter)
 <!-- COMMON-GEMINI:END -->
 
@@ -148,12 +148,22 @@ lang_reason: legal # legal | source-material | proper-noun
 When writing Korean documentation or Korean translation output, prefer native Korean words (`순우리말`) over loanwords (`외래어`) whenever a natural, widely-understood native equivalent exists — e.g. prefer `만들기` over `크리에이션`, `알림` over `노티피케이션`. Loanwords effectively settled in Korean (`컴퓨터`, `데이터`, `소프트웨어`, `파일`) and established technical terms remain permitted; clarity takes precedence over forced nativization. New Korean content applies this immediately; existing Korean documents are nativized incrementally (touched sections only, no bulk rewrites).
 <!-- COMMON-GEMINI:END -->
 
+### 5. Agent Dispatch Rules
+
+**MANDATORY PM GATEWAY**: All specialist agent dispatch MUST go through PM.
+
+For the **4-level enforcement model**, **mandatory criteria**, **execution plan format**, and **phase determination**, see [AGENTS.md §3 and §5](AGENTS.md).
+
+#### Antigravity-Specific Dispatch
+
+Before any multi-agent dispatch (2+ agents), PM **must** output an execution plan table prior to invoking the agent orchestration tool.
+
 <!-- COMMON-GEMINI:START -->
 ## Execution Plan Boilerplate
 
 The execution plan table format, the Design Gate (Row 0) rule, exemption categories, and the `/sync`-as-final-step rule are the Single Source of Truth in **[Execution Plan Templates §5.1 Standard Execution Plan Template](docs/governance/agents/execution-plan-templates.md#51-standard-execution-plan-template)** and **[§5.1.1 Design Gate Exemptions](docs/governance/agents/execution-plan-templates.md#511-design-gate-exemptions)** — do not restate them here.
 
-> **Note (Antigravity-specific)**: Use the literal Gemini model ID (e.g. `gemini-3.1-pro`) in the `Model` column, not a Claude-style short alias.
+> **Note (Antigravity-specific)**: Use the literal Gemini model ID (e.g. `gemini-4-carbon`) in the `Model` column, not a Claude-style short alias.
 
 **Antigravity execution**: Use `invoke_subagent` for specialist dispatch. See §3 (Subagent Instantiation & Async Orchestration) in this file.
 <!-- COMMON-GEMINI:END -->
@@ -202,7 +212,7 @@ If the hook is not active (Antigravity), agents must still follow the 4-step pro
 <!-- COMMON-GEMINI:START -->
 ### Custom Command Error Recovery
 If a custom slash command or background script returns a non-zero exit code:
-* **Don't bypass hooks**: Never attempt to run git commands with `--no-verify` to bypass the hook system unless under explicit, written user instruction.
+* **Don't bypass hooks**: Never attempt to run git commands with `--no-verify` to bypass the hook system. **`--no-verify` is forbidden.**
 * **Code Page / UTF-8 Issues (Windows)**: If broken Korean characters or Unicode errors appear in CLI output, the Windows terminal code page (CP949) is likely the cause. Ensure `$OutputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8;` or `chcp 65001` is prepended to scripts.
 * **Diagnostic Audit**: Immediately read the failure stdout log. Common errors include:
   * Missing staged `CHANGELOG.md` edits (caught by `pre-commit`). Fix by running `/changelog` and staging the file.
@@ -244,6 +254,8 @@ Load project files at session start using the `@` syntax:
 ### Recommended Mode
 
 Use `--mode hyperfocused` for all Gemini sessions. In hyperfocused mode all 101 MCP operations are accessible via `sap_execute`; the single entry point reduces tool-selection hallucinations without restricting capability.
+
+The `abap` server in `.gemini/settings.json` launches through `scripts/sap-mcp-proxy.ts` (never `vsp` directly): the proxy classifies each SAP tool call (allow / ask / deny) and writes the audit line; approvals are human-only via `bun scripts/sap-approve.ts <id>`. Parallel dispatch uses `bun scripts/dispatch-parallel.ts --platform gemini --plan <file>`.
 
 ```bash
 vsp mcp --mode hyperfocused
@@ -298,7 +310,7 @@ This project contains a `.claude/` directory. To prevent configuration drift and
 
 ---
 
-*Last Updated: 2026-10-03 — resynced Gemini-Specific & Antigravity Workflows with the current
+*Last Updated: 2026-11-30 — resynced Gemini-Specific & Antigravity Workflows with the current
 templates/common/GEMINI.md baseline (Role Declaration, Language Policy, Execution Plan
 Boilerplate, Git & PR Additions, Pre-Edit Quality Gate had drifted out of sync — only 1 of 4
 COMMON-GEMINI markers remained); kept all vsp/ABAP-specific content (Session Start Checklist,

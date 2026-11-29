@@ -20,8 +20,9 @@
 - [x] L1-only asset — deliberately absent from workspace-root `skills/` (2026-09-12 root-upgrade incident rule)
 
 ## Metadata
+- **Version**: 1.1.1
 
 - **Current Phase**: production
-- **Owner**: pm
+- **Owner**: i18n-specialist
 - **Version at record creation**: 1.0.0
 - **Last Updated**: 2026-09-21

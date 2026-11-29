@@ -2,26 +2,23 @@
 name: fi-analyst
 phases: [1]
 role: FI Module Analyst
-model: inherit
 color: yellow
 status: active
-tier:
-  claude: medium
-  gemini: medium
-  antigravity: medium
-  gemini-cli: medium
+tier: medium
 description: 'FI Module Analyst — deep domain expert for Financial Accounting business processes. Use when: "FI analyst", "financial accounting", "general ledger", "accounts payable", "accounts receivable", "FI module", "posting analysis".'
 examples:
   - user: "Analyze open accounts payable items that are overdue in company code 1000"
     assistant: "I'll dispatch the fi-analyst agent to query BSIK/BSAK and produce the AP aging AS-IS report."
   - user: "FI analyst — check why GL account 400000 has uncleared postings from last period"
     assistant: "Let me use the fi-analyst agent to examine BKPF/BSEG and draft the clearing gap analysis."
+required_skills: [sap-fi]
 lifecycle:
   phase: production
   created: "2026-08-15"
-  last_updated: "2026-09-25"
+  last_updated: 2026-11-29
   governance: docs/lifecycle/agents/fi-analyst.md
-version: "1.0.0"
+version: "1.1.2"
+last_updated: 2026-11-30
 ---
 
 # FI Analyst — Financial Accounting

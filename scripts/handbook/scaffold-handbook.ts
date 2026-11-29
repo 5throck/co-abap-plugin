@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.2.0
+// @version 1.3.1
 // scripts/handbook/scaffold-handbook.ts
 // Generates handbook project scaffold from skill templates + assets.
 // Copies template HTML, CSS, JS, scripts, and examples into a new project.
@@ -67,6 +67,7 @@ const SCRIPT_FILES: { src: string; dest: string }[] = [
   { src: "check-symmetry.ts", dest: "check-symmetry.ts" },
   { src: "check-labels.ts", dest: "check-labels.ts" },
   { src: "check-tables.ts", dest: "check-tables.ts" },
+  { src: "check-generated-content.ts", dest: "check-generated-content.ts" },
   { src: "extract-copycode.ts", dest: "extract-copycode.ts" },
   { src: "update-footers.ts", dest: "update-footers.ts" },
   { src: "nav-utils.ts", dest: "nav-utils.ts" },
@@ -141,16 +142,17 @@ const packageJson = {
     "check-lint": `bun run scripts/check-lint.ts --docs-dir docs`,
     "check-external-links": `bun run scripts/check-external-links.ts --docs-dir docs`,
     "build-search-index": `bun run scripts/build-search-index.ts --docs-dir docs`,
-    "extract-copycode": `bun run scripts/extract-copycode.ts --docs-dir docs`,
+    "extract-copycode": `bun run scripts/extract-copycode.ts docs`,
     "check-structure": `bun run scripts/check-structure.ts --docs-dir docs`,
     "check-tables": `bun run scripts/check-tables.ts --docs-dir docs`,
+    "check-generated-content": `bun run scripts/check-generated-content.ts --docs-dir docs`,
     "update-footers": `bun run scripts/update-footers.ts --docs-dir docs`,
     "check-authoring": `bun run scripts/check-authoring.ts --project . --lang ${lang}`,
     "check-i18n": `bun run scripts/check-i18n-parity.ts --docs-dir docs`,
     "apply-theme": `bun run scripts/apply-handbook-theme.ts --project . --theme azure`,
     "handbook-doctor": `bun run scripts/handbook-doctor.ts --project .`,
-    "scaffold": `bun run scripts/scaffold-handbook.ts --project . --output handbook --lang ${lang}`,
-    "deploy": `bun run scripts/deploy-handbook.ts --project . --output handbook`,
+    scaffold: `bun run scripts/scaffold-handbook.ts --project . --output handbook --lang ${lang}`,
+    deploy: `bun run scripts/deploy-handbook.ts --project . --output handbook`,
   },
 };
 writeFileSync(join(targetDir, "package.json"), JSON.stringify(packageJson, null, 2) + "\n");
@@ -158,7 +160,12 @@ created++;
 
 // --- README.md + LICENSE generation ---
 
-const chapters = chaptersArg ? chaptersArg.split(",").map(s => s.trim()).filter(Boolean) : [];
+const chapters = chaptersArg
+  ? chaptersArg
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+  : [];
 
 // Supported languages for README generation: en is always README.md,
 // additional languages get README_<code>.md (e.g. README_ko.md, README_ja.md).
@@ -172,30 +179,31 @@ function generateReadme(langCode: string, langLabel: string): string {
   const isKo = langCode === "ko";
 
   // Build language switcher: list all README_LANGS entries
-  const langLinks = README_LANGS.map(l => {
+  const langLinks = README_LANGS.map((l) => {
     const marker = l.code === langCode ? `**${l.label}**` : l.label;
     return `[${marker}](${l.file})`;
   });
   const langSwitcher = `Language: ${langLinks.join(" | ")}`;
 
-  const desc = description || (isKo
-    ? `${title}은(는) AI 워크스페이스 교육 프로그램입니다.`
-    : `Welcome to the **${title}**, an AI Workspace educational program.`);
+  const desc =
+    description ||
+    (isKo
+      ? `${title}은(는) AI 워크스페이스 교육 프로그램입니다.`
+      : `Welcome to the **${title}**, an AI Workspace educational program.`);
 
   const pagesUrl = repo
     ? `https://${repo.replace(/^https?:\/\//, "").split("/")[0]}.github.io/${repo.split("/").pop()}/`
     : "";
 
   const pagesSection = pagesUrl
-    ? (isKo
-        ? `\n## 🌐 교육 프로그램 바로가기 (웹사이트)\n👉 **[${title} 교육 사이트 보기](${pagesUrl})**\n`
-        : `\n## 🌐 Read the Handbook Live\n👉 **[Online Handbook & Educational Program](${pagesUrl})**\n`)
+    ? isKo
+      ? `\n## 🌐 교육 프로그램 바로가기 (웹사이트)\n👉 **[${title} 교육 사이트 보기](${pagesUrl})**\n`
+      : `\n## 🌐 Read the Handbook Live\n👉 **[Online Handbook & Educational Program](${pagesUrl})**\n`
     : "";
 
   const curriculumHeader = isKo ? "## 📚 커리큘럼 구성" : "## 📚 Curriculum / Contents";
-  const chapterList = chapters.length > 0
-    ? chapters.map(ch => `  - **${ch}**`).join("\n")
-    : `  - *(Add chapter list)*`;
+  const chapterList =
+    chapters.length > 0 ? chapters.map((ch) => `  - **${ch}**`).join("\n") : `  - *(Add chapter list)*`;
 
   const versionsHeader = isKo ? "## 🎯 대상 버전" : "## 🎯 Target Versions";
   const versionInfo = "Claude Code 2026-07 / Antigravity CLI 1.1.0+ / Antigravity 2.0";
@@ -308,7 +316,10 @@ writeFileSync(join(targetDir, ".github", "workflows", "validate-handbook.yml"), 
 created++;
 
 // Create CHANGELOG.md placeholder
-writeFileSync(join(targetDir, "CHANGELOG.md"), `# Changelog\n\nAll notable changes to this handbook.\n\n## [Unreleased]\n\n`);
+writeFileSync(
+  join(targetDir, "CHANGELOG.md"),
+  `# Changelog\n\nAll notable changes to this handbook.\n\n## [Unreleased]\n\n`,
+);
 created++;
 
 // Summary

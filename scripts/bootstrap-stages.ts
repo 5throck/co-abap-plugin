@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 /**
- * @version 1.0.0
+ * @version 1.1.0
  *
  * Bootstrap Domain Execution Graph stages using the normative algorithm from
  * docs/designs/2026-09-19-template-domain-operating-system-design.md §5.3.
@@ -14,12 +14,21 @@
  * - Name-prefix tiebreak
  * - DEG-P-01 distinctness check (FATAL)
  *
+ * Safety guards (v1.1.0, T-20261005-019):
+ * - A committed process/stages.yaml is a curated artifact. A re-run REFUSES
+ *   (exit 1) when any target variant already has one — a re-run must never
+ *   overwrite curated stages, rewrite procedure `stage:` fields, or flip
+ *   deg_conformance. Pass --force for a genuine re-bootstrap, or --report-only
+ *   to preview the derivation without writing anything.
+ * - --report-only and --variants are now implemented (previously documented
+ *   but inert).
+ *
  * Usage:
- *   bun scripts/bootstrap-stages.ts [--variants co-consult,co-deck,...] [--report-only]
+ *   bun scripts/bootstrap-stages.ts [--variants co-consult,co-deck,...] [--report-only] [--force]
  */
 
-import * as fs from "fs";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import * as YAML from "js-yaml";
 
 interface Procedure {
@@ -72,12 +81,7 @@ interface DistinctnessReport {
 // regardless of DEG-P-01 outcome. This is a scope decision, not a result of the algorithm.
 // Note: co-abap and co-security were promoted out of the deferred set after passing DEG-P-01
 // with genuine distinct stages defined in their respective process/stages.yaml files.
-const DEFERRED_VARIANTS = new Set([
-  "co-develop",
-  "co-news",
-  "co-safety",
-  "co-work",
-]);
+const DEFERRED_VARIANTS = new Set(["co-develop", "co-news", "co-safety", "co-work"]);
 
 const WORKSPACE_ROOT = path.resolve(__dirname, "..");
 const TEMPLATES_DIR = path.join(WORKSPACE_ROOT, "templates");
@@ -116,11 +120,7 @@ function loadProcedures(variantPath: string): {
   // Load procedure schemas
   const dirs = fs
     .readdirSync(proceduresDir)
-    .filter(
-      (f) =>
-        fs.statSync(path.join(proceduresDir, f)).isDirectory() &&
-        !f.startsWith("_")
-    );
+    .filter((f) => fs.statSync(path.join(proceduresDir, f)).isDirectory() && !f.startsWith("_"));
 
   dirs.forEach((dir) => {
     const schemaFile = path.join(proceduresDir, dir, "schema.yaml");
@@ -232,7 +232,7 @@ function buildHandoffGraph(procedures: Map<string, Procedure>): Map<string, Grap
 
 function computeLongestPathLayering(
   graph: Map<string, GraphNode>,
-  procedures: Map<string, Procedure>
+  procedures: Map<string, Procedure>,
 ): Map<string, number> {
   const levels = new Map<string, number>();
 
@@ -304,7 +304,7 @@ function computeLongestPathLayering(
 function drawStageBoundaries(
   graph: Map<string, GraphNode>,
   levels: Map<string, number>,
-  procedures: Map<string, Procedure>
+  procedures: Map<string, Procedure>,
 ): string[][] {
   // Group procedures by level
   const levelGroups = new Map<number, string[]>();
@@ -404,7 +404,7 @@ function drawStageBoundaries(
 function mergeUndersiZedSegments(
   segments: string[][],
   procedures: Map<string, Procedure>,
-  outputTypes: Set<string>
+  outputTypes: Set<string>,
 ): string[][] {
   const merged: string[][] = [];
   let i = 0;
@@ -459,10 +459,7 @@ function mergeUndersiZedSegments(
 // Step 6: Apply name-prefix tiebreak
 // ============================================================================
 
-function applyNamePrefixTiebreak(
-  segments: string[][],
-  procedures: Map<string, Procedure>
-): string[][] {
+function applyNamePrefixTiebreak(segments: string[][], procedures: Map<string, Procedure>): string[][] {
   // If we have only one segment or no clear articulation, try prefix-based split
   if (segments.length === 1) {
     const segment = segments[0];
@@ -491,8 +488,8 @@ function applyNamePrefixTiebreak(
       });
 
       if (prefixGroups.size > 1) {
-        return Array.from(prefixGroups.values()).sort(
-          (a, b) => procedures.get(a[0])!.title.localeCompare(procedures.get(b[0])!.title)
+        return Array.from(prefixGroups.values()).sort((a, b) =>
+          procedures.get(a[0])!.title.localeCompare(procedures.get(b[0])!.title),
         );
       }
     }
@@ -510,7 +507,7 @@ function deriveOrderAndEmitStages(
   procedures: Map<string, Procedure>,
   levels: Map<string, number>,
   variantName: string,
-  variantPath: string
+  variantPath: string,
 ): Stage[] {
   const stages: Stage[] = [];
 
@@ -575,7 +572,7 @@ function deriveOrderAndEmitStages(
 function runDistinctnessCheck(
   variant: string,
   stages: Stage[],
-  procedures: Map<string, Procedure>
+  procedures: Map<string, Procedure>,
 ): DistinctnessReport {
   const distinctPhases = new Set<number>();
   procedures.forEach((proc) => {
@@ -627,30 +624,92 @@ function runDistinctnessCheck(
 // ============================================================================
 
 async function main() {
+  // ── CLI (v1.1.0: --variants / --report-only / --force are now implemented) ──
+  const argv = process.argv;
+  const FORCE = argv.includes("--force");
+  const REPORT_ONLY = argv.includes("--report-only");
+  const variantsIdx = argv.indexOf("--variants");
+  const variantsArg =
+    variantsIdx >= 0 && argv[variantsIdx + 1] && !argv[variantsIdx + 1].startsWith("--")
+      ? argv[variantsIdx + 1]
+      : argv.find((a) => a.startsWith("--variants="))?.split("=")[1];
+  if (
+    variantsIdx >= 0 &&
+    (!argv[variantsIdx + 1] || argv[variantsIdx + 1].startsWith("--")) &&
+    !argv.some((a) => a.startsWith("--variants="))
+  ) {
+    console.error("❌ --variants requires a comma-separated list, e.g. --variants co-consult,co-deck");
+    process.exit(1);
+  }
+
+  if (REPORT_ONLY) {
+    console.log("🔍 Report-only mode: the derivation runs but NO files are written.\n");
+  }
+
   const reports: DistinctnessReport[] = [];
   const filesCreated: string[] = [];
   const filesModified: string[] = [];
 
   // Get list of variants to process
-  const allVariants = fs.readdirSync(TEMPLATES_DIR).filter((f) => {
+  let allVariants = fs.readdirSync(TEMPLATES_DIR).filter((f) => {
     const stat = fs.statSync(path.join(TEMPLATES_DIR, f));
     return stat.isDirectory() && f.startsWith("co-");
   });
+
+  if (variantsArg) {
+    const wanted = new Set(
+      variantsArg
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    );
+    allVariants = allVariants.filter((v) => wanted.has(v));
+    if (allVariants.length === 0) {
+      console.error(`❌ No matching co-* variants for --variants ${variantsArg}`);
+      process.exit(1);
+    }
+  }
+
+  // ── Curated-stage protection (v1.1.0, T-20261005-019) ─────────────────────
+  // A committed process/stages.yaml is a curated artifact. Refuse before any
+  // processing so a re-run can never overwrite curated stages, rewrite
+  // procedure `stage:` fields, or flip deg_conformance. --force is the
+  // documented escape for a genuine re-bootstrap; --report-only writes
+  // nothing and so needs no override.
+  if (!REPORT_ONLY && !FORCE) {
+    const curated = allVariants.filter((v) => fs.existsSync(path.join(TEMPLATES_DIR, v, "process", "stages.yaml")));
+    if (curated.length > 0) {
+      console.error(
+        [
+          "",
+          "❌ REFUSED: curated process/stages.yaml found for: " + curated.join(", "),
+          "",
+          "   A committed stages.yaml is a curated artifact. Re-running this generator",
+          "   would overwrite the curated stages, rewrite the procedure `stage:` fields,",
+          "   and flip variant.json deg_conformance. This script will not do that",
+          "   implicitly.",
+          "",
+          "   - Genuine re-bootstrap (procedure graph changed, stages re-derived):",
+          "       bun scripts/bootstrap-stages.ts --force",
+          "   - Preview the derivation without writing anything:",
+          "       bun scripts/bootstrap-stages.ts --report-only",
+          "",
+        ].join("\n"),
+      );
+      process.exit(1);
+    }
+  }
 
   allVariants.push("common"); // Add templates/common
 
   // Also include l0 root procedures
   const l0Include = process.argv.includes("--include-l0");
 
-  console.log(
-    `Processing ${allVariants.length} variants` + (l0Include ? " + l0 root procedures" : "")
-  );
+  console.log(`Processing ${allVariants.length} variants` + (l0Include ? " + l0 root procedures" : ""));
 
   for (const variantName of allVariants) {
     const variantPath =
-      variantName === "common"
-        ? path.join(TEMPLATES_DIR, "common")
-        : path.join(TEMPLATES_DIR, variantName);
+      variantName === "common" ? path.join(TEMPLATES_DIR, "common") : path.join(TEMPLATES_DIR, variantName);
 
     console.log(`\n📦 ${variantName}...`);
 
@@ -670,17 +729,21 @@ async function main() {
       // Set deg_conformance: "core" with stages_file: null
       const variantJsonPath = path.join(variantPath, "variant.json");
       if (fs.existsSync(variantJsonPath)) {
-        const variantJson = JSON.parse(fs.readFileSync(variantJsonPath, "utf-8"));
-        variantJson.deg_conformance = "core";
-        variantJson.process_manifest = {
-          stages_file: null,
-          raci_file: "governance/raci.yaml",
-          gates_file: "decisions/gates.yaml",
-          evidence_models_dir: "evidence-models/",
-        };
-        fs.writeFileSync(variantJsonPath, JSON.stringify(variantJson, null, 2) + "\n");
-        filesModified.push(variantJsonPath);
-        console.log(`  ✅ Updated variant.json with deg_conformance: "core" (stage-pending)`);
+        if (REPORT_ONLY) {
+          console.log(`  🔍 Would update variant.json with deg_conformance: "core" (stage-pending)`);
+        } else {
+          const variantJson = JSON.parse(fs.readFileSync(variantJsonPath, "utf-8"));
+          variantJson.deg_conformance = "core";
+          variantJson.process_manifest = {
+            stages_file: null,
+            raci_file: "governance/raci.yaml",
+            gates_file: "decisions/gates.yaml",
+            evidence_models_dir: "evidence-models/",
+          };
+          fs.writeFileSync(variantJsonPath, JSON.stringify(variantJson, null, 2) + "\n");
+          filesModified.push(variantJsonPath);
+          console.log(`  ✅ Updated variant.json with deg_conformance: "core" (stage-pending)`);
+        }
       }
       continue;
     }
@@ -717,25 +780,27 @@ async function main() {
 
     // Check DEG-P-01: fail if stages map 1:1 to phases
     if (isFailing && !isDeferred) {
-      console.log(
-        `  ❌ DISTINCTNESS CHECK FAILED: stages map 1:1 to phases (NOT EXPECTED for governed variant)`
-      );
+      console.log(`  ❌ DISTINCTNESS CHECK FAILED: stages map 1:1 to phases (NOT EXPECTED for governed variant)`);
       console.log(`  Creating stage_bootstrap:${variantName} governance ticket (non-blocking)`);
 
       // Set deg_conformance: "core" with stages_file: null for unexpectedly failing governed variant
       const variantJsonPath = path.join(variantPath, "variant.json");
       if (fs.existsSync(variantJsonPath)) {
-        const variantJson = JSON.parse(fs.readFileSync(variantJsonPath, "utf-8"));
-        variantJson.deg_conformance = "core";
-        variantJson.process_manifest = {
-          stages_file: null,
-          raci_file: "governance/raci.yaml",
-          gates_file: "decisions/gates.yaml",
-          evidence_models_dir: "evidence-models/",
-        };
-        fs.writeFileSync(variantJsonPath, JSON.stringify(variantJson, null, 2) + "\n");
-        filesModified.push(variantJsonPath);
-        console.log(`  ✅ Set deg_conformance: "core" (stage-pending) with no stages.yaml`);
+        if (REPORT_ONLY) {
+          console.log(`  🔍 Would set deg_conformance: "core" (stage-pending) with no stages.yaml`);
+        } else {
+          const variantJson = JSON.parse(fs.readFileSync(variantJsonPath, "utf-8"));
+          variantJson.deg_conformance = "core";
+          variantJson.process_manifest = {
+            stages_file: null,
+            raci_file: "governance/raci.yaml",
+            gates_file: "decisions/gates.yaml",
+            evidence_models_dir: "evidence-models/",
+          };
+          fs.writeFileSync(variantJsonPath, JSON.stringify(variantJson, null, 2) + "\n");
+          filesModified.push(variantJsonPath);
+          console.log(`  ✅ Set deg_conformance: "core" (stage-pending) with no stages.yaml`);
+        }
       }
       continue;
     }
@@ -744,24 +809,28 @@ async function main() {
     if (isDeferred) {
       const passStr = isFailing ? "FAILED" : "PASSED";
       console.log(
-        `  ℹ️  Deferred variant (per design §13.1): ${distinctnessReport.procedureCount} procedures, ${distinctnessReport.distinctPhaseCount} phases, ${distinctnessReport.distinctStageCount} stages, distinctness check ${passStr}`
+        `  ℹ️  Deferred variant (per design §13.1): ${distinctnessReport.procedureCount} procedures, ${distinctnessReport.distinctPhaseCount} phases, ${distinctnessReport.distinctStageCount} stages, distinctness check ${passStr}`,
       );
       console.log(`  Creating stage_bootstrap:${variantName} governance ticket (non-blocking)`);
 
       // Set deg_conformance: "core" with stages_file: null, no stages.yaml
       const variantJsonPath = path.join(variantPath, "variant.json");
       if (fs.existsSync(variantJsonPath)) {
-        const variantJson = JSON.parse(fs.readFileSync(variantJsonPath, "utf-8"));
-        variantJson.deg_conformance = "core";
-        variantJson.process_manifest = {
-          stages_file: null,
-          raci_file: "governance/raci.yaml",
-          gates_file: "decisions/gates.yaml",
-          evidence_models_dir: "evidence-models/",
-        };
-        fs.writeFileSync(variantJsonPath, JSON.stringify(variantJson, null, 2) + "\n");
-        filesModified.push(variantJsonPath);
-        console.log(`  ✅ Set deg_conformance: "core" (stage-pending) with no stages.yaml`);
+        if (REPORT_ONLY) {
+          console.log(`  🔍 Would set deg_conformance: "core" (stage-pending) with no stages.yaml`);
+        } else {
+          const variantJson = JSON.parse(fs.readFileSync(variantJsonPath, "utf-8"));
+          variantJson.deg_conformance = "core";
+          variantJson.process_manifest = {
+            stages_file: null,
+            raci_file: "governance/raci.yaml",
+            gates_file: "decisions/gates.yaml",
+            evidence_models_dir: "evidence-models/",
+          };
+          fs.writeFileSync(variantJsonPath, JSON.stringify(variantJson, null, 2) + "\n");
+          filesModified.push(variantJsonPath);
+          console.log(`  ✅ Set deg_conformance: "core" (stage-pending) with no stages.yaml`);
+        }
       }
       continue;
     }
@@ -769,8 +838,17 @@ async function main() {
     // Otherwise, bootstrap normally for governed variants that pass DEG-P-01
     if (!isFailing) {
       console.log(
-        `  ✅ DISTINCTNESS CHECK PASSED (${distinctnessReport.distinctStageCount} distinct stages, ${distinctnessReport.distinctPhaseCount} distinct phases)`
+        `  ✅ DISTINCTNESS CHECK PASSED (${distinctnessReport.distinctStageCount} distinct stages, ${distinctnessReport.distinctPhaseCount} distinct phases)`,
       );
+
+      const variantJsonPath = path.join(variantPath, "variant.json");
+
+      if (REPORT_ONLY) {
+        console.log(
+          `  🔍 Would emit ${path.join("process", "stages.yaml")} (${stages.length} stages), add stage: fields to procedure schemas, and set deg_conformance: "governed" in variant.json`,
+        );
+        continue;
+      }
 
       // Emit stages.yaml
       const processDir = path.join(variantPath, "process");
@@ -804,9 +882,7 @@ async function main() {
           // procId is "<variant>-<procedure-dir>"
           // Extract procedure dir by removing the "<variant>-" prefix
           const procDirPrefix = variantName + "-";
-          const procDir = procId.startsWith(procDirPrefix)
-            ? procId.substring(procDirPrefix.length)
-            : procId;
+          const procDir = procId.startsWith(procDirPrefix) ? procId.substring(procDirPrefix.length) : procId;
           const schemaPath = path.join(proceduresDir, procDir, "schema.yaml");
 
           if (fs.existsSync(schemaPath)) {
@@ -843,7 +919,6 @@ async function main() {
       console.log(`  ✅ Added stage: field to ${proceduresUpdated} procedure schemas`);
 
       // Update variant.json
-      const variantJsonPath = path.join(variantPath, "variant.json");
       if (fs.existsSync(variantJsonPath)) {
         const variantJson = JSON.parse(fs.readFileSync(variantJsonPath, "utf-8"));
         variantJson.deg_conformance = "governed";
@@ -867,11 +942,11 @@ async function main() {
 
   const table = reports.map((r) => ({
     Variant: r.variant,
-    "Procedures": r.procedureCount,
+    Procedures: r.procedureCount,
     "Distinct Phases": r.distinctPhaseCount,
     "Distinct Stages": r.distinctStageCount,
     "Pass?": r.pass ? "✓" : "✗",
-    "Disposition": r.disposition,
+    Disposition: r.disposition,
   }));
 
   console.table(table);
@@ -882,13 +957,13 @@ async function main() {
   const bootstrappedCount = reports.filter((r) => r.disposition === "bootstrapped").length;
 
   console.log(
-    `\n📈 Summary: ${bootstrappedCount} bootstrapped, ${deferredCount} deferred, ${failingCount} distinctness failures`
+    `\n📈 Summary: ${bootstrappedCount} bootstrapped, ${deferredCount} deferred, ${failingCount} distinctness failures`,
   );
   console.log(`   Deferred variants (per design §13.1): ${Array.from(DEFERRED_VARIANTS).sort().join(", ")}`);
 
   // Verify that deferred variants all have no stages.yaml
   const deferredVariants = reports.filter((r) => DEFERRED_VARIANTS.has(r.variant));
-  console.log(`\n✅ All ${deferredCount} deferred variants marked deg_conformance: "core" with no stages.yaml`)
+  console.log(`\n✅ All ${deferredCount} deferred variants marked deg_conformance: "core" with no stages.yaml`);
 
   console.log("\n" + "=".repeat(80));
   console.log("📋 FILES SUMMARY");
@@ -896,7 +971,7 @@ async function main() {
   console.log(`Created: ${filesCreated.length} files`);
   console.log(`Modified: ${filesModified.length} files`);
   console.log(
-    `\nTotal procedures updated with stage: field: ${filesModified.filter((f) => f.includes("schema.yaml")).length}`
+    `\nTotal procedures updated with stage: field: ${filesModified.filter((f) => f.includes("schema.yaml")).length}`,
   );
 }
 

@@ -9,6 +9,8 @@
 
 This document is the **Single Source of Truth (SSOT)** for the agent ecosystem, individual agent definitions, PM Gateway workflow, and execution plan templates.
 
+> **SAP safety (proxy) & approvals**: the `abap` MCP server runs through `scripts/sap-mcp-proxy.ts` on every platform — never `vsp` directly; the proxy classifies each SAP tool call (allow / ask / deny) and writes the audit line. Approvals are human-only: run `bun scripts/sap-approve.ts <id>` (first 6 characters of the id on `/dev/tty`; approvals live outside the repo in `~/.config/co-abap/`, HMAC-signed). Agents never approve and never run `sap-integrity.ts init|sign`. Parallel dispatch uses the platform native mechanism or `bun scripts/dispatch-parallel.ts --platform <p> --plan <file>` (read rows run at R0; write rows declare `sapScope` and need a human `bun scripts/sap-approve.ts --grant <runId>`).
+
 ---
 
 ## §1: Agent Ecosystem Overview
@@ -355,12 +357,12 @@ The PM Agent follows a three-level inheritance model: **L0 (workspace root base)
 When leading execution and improvement tasks, PM MUST use the 3-Tier model strategy:
 
 <!-- WORKSPACE-MANAGED: tier-model-mapping -->
-- **High-tier**: Complex reasoning, architectural design, planning (claude-opus-5-5 / gemini-3.1-pro / gpt-5.6-sol)
-- **Medium-tier**: Code review, testing, PR review, quality gates (claude-sonnet-5-5 / gemini-3.8-flash / gpt-5.6-terra)
-- **Low-tier**: Fast, repetitive coding, script maintenance (claude-haiku-4-5 / gemini-3.8-flash / gpt-5.6-luna)
+- **High-tier**: Complex reasoning, architectural design, planning (claude-opus-5-5 / gemini-4-carbon / gpt-6.2-sol / glm-5.4)
+- **Medium-tier**: Code review, testing, PR review, quality gates (claude-sonnet-5-5 / gemini-4-hydrogen / gpt-6.1-terra / glm-5.3-flash)
+- **Low-tier**: Fast, repetitive coding, script maintenance (claude-haiku-5-5 / gemini-3.8-flash / gpt-6-luna / glm-5.3-flash)
 <!-- /WORKSPACE-MANAGED -->
 <!-- WORKSPACE-MANAGED: tier-model-mapping -->
-> **Note**: The `Model` column below shows the Claude Code short alias (`sonnet`/`opus`/`haiku`/`fable`) actually passed to the `Agent()` tool's `model` parameter — not the registry ID (e.g. `claude-sonnet-5-5`). See [CLAUDE.md §6](CLAUDE.md#6-native-sub-agents-agent-tool) for the registry-ID → alias translation table. On Gemini/Antigravity, use the literal model ID instead (see GEMINI.md's equivalent example).
+> **Note**: The `Model` column below shows the Claude Code short alias (`sonnet`/`opus`/`haiku`/`fable`) actually passed to the `Agent()` tool's `model` parameter — not the registry ID (e.g. `claude-sonnet-5-5`). See [CLAUDE.md — Execution Plan Boilerplate](CLAUDE.md#execution-plan-boilerplate) for the registry-ID → alias translation table. On Gemini/Antigravity, use the literal model ID instead (see GEMINI.md's equivalent example). Hermes maps to the claude model ids (it validates against the claude column), and Z.AI (zai) models take reasoning levels low/high/max (default max); workspace dispatch posture is reasoning level **high** for all tiers. zcode (ZCode harness) resolves models via the zai column.
 <!-- /WORKSPACE-MANAGED -->
 
 
@@ -383,6 +385,7 @@ Deferred governance decisions (e.g. an ADR's soak-period gate) are tracked as `k
 - **Core Script Standardization**: The core synchronization and validation scripts (`scripts/dev-sync.ts` and `scripts/audit.ts`) must remain standardized and identical across all templates and variants. Direct modification of these core scripts in L2 projects is strictly forbidden.
 - **Variant-Specific Audit Hook**: Variant projects requiring custom verification checks must implement them in a pluggable hook script at the path declared in the variant's `variant.json` → `script_manifest` (conventionally `scripts/audit-variant.ts` or `scripts/<variant>/audit-variant.ts`).
 - **Integrity Enforcement**: During template reconciliation (`l3-to-variant-pipeline.ts`), any modified core scripts will be automatically detected and will fail the reconciliation.
+- **Local-Patch Registration (variant additions inside delivered core scripts)**: Variant-authored additions to delivered core scripts (or any template-managed file) are unsupported as a standing state. A temporary patch is legal only when marker-registered as `LOCAL-PATCH(upstream-request: <U-id|pending>)` per `templates/common/agents/pm.md` §"Upstream Reporting Duty" (ADR-0097) with a filed upstream ticket — markers are transitional registration pending upstream promotion or template adoption, and unmarked variant content inside a delivered core script is a policy violation (upgrade-time delivery surfaces any such eviction in its decision log and `EVICTED LINES` summary; `upgrade-project --audit-core-deltas` is the one-time legacy sweep per project against the recorded delivery baseline). The destination form for variant behavior is a variant-owned script wired through the pluggable hook above.
 
 ### Universal Design Gate (ADR-0074)
 
@@ -390,11 +393,11 @@ Every code change at any tier (L0–L3) must carry spec activity: create/update 
 
 ### LLM Work Routing Policy (ADR-0078)
 
-Substantive LLM-assisted development work — generation or modification of code, documents, designs, tests, or scripts — MUST be routed through this project's agent team: `user → PM triage → Design Gate (unless exempt) → specialist dispatch → QA gate → /sync PR`. Querying an external LLM directly (e.g. a web chat) and landing its output in this repository is a policy violation. IDE inline completions and one-off Q&A that never land in the repository are exempt; repository-landing work uses the E1–E5 exemption codes only. An application calling LLM APIs at runtime is an architecture concern covered by the Design Gate (ADR-0074). Enforcement is structural via the existing hard gates — see ADR-0078 (workspace root, `docs/adr/0078-agent-mediated-llm-work-routing.md`) for the full decision.
+Substantive LLM-assisted development work — generation or modification of code, documents, designs, tests, or scripts — MUST be routed through this project's agent team: `user → PM triage → Design Gate (unless exempt) → specialist dispatch → QA gate → /sync PR`. Querying an external LLM directly (e.g. a web chat) and landing its output in this repository is a policy violation. IDE inline completions and one-off Q&A that never land in the repository are exempt; repository-landing work uses the E1–E5 exemption codes only. An application calling LLM APIs at runtime is an architecture concern covered by the Design Gate (ADR-0074). Enforcement is structural via the existing hard gates — see ADR-0078; the LLM Work Routing Policy section above is the project-applicable policy summary.
 
-### Instruction Writing Standard (ASD-STE100, ADR-0079)
+### LLM Interaction Standard (Precision In, Intuition Out, ADR-0098)
 
-Development-facing instruction text — requirement statements, task briefs, execution-plan task descriptions, agent dispatch prompts, design-doc requirement sections, API endpoint documentation, and how-to steps — follows ASD-STE100 (Simplified Technical English) structural rules, in every development domain (web, app, API, scripts, documents). Rules: one instruction per sentence (≤ 20 words procedural / ≤ 25 descriptive); active voice with imperative steps; present tense; one term = one meaning (use glossary/registry terms exactly); no idioms; positive phrasing preferred; minimal pronouns; lists for parallel items and tables for structured data. The STE dictionary is not adopted. Enforcement is advisory: PM conforms task briefs at triage; architect checks requirement sections at Design Gate review. Full policy: §3.10 (workspace root AGENTS.md) and ADR-0079 (`docs/adr/0079-simplified-english-development-instructions.md`).
+The full human↔LLM communication loop — ASD-STE100 controlled instructions into the system, 3Blue1Brown-style intuition-first explanations out of it — is governed by the SSOT [`docs/standards/llm-interaction-standard.md`](docs/standards/llm-interaction-standard.md) (ADR-0098). Input side (§2, extended from ADR-0079): one primary action per instruction, explicit action verbs, defined terms, facts/requirements/preferences separated, current vs desired state separated; development-facing instruction text still follows ADR-0079 structural rules (advisory enforcement: PM conforms task briefs at triage; architect checks requirement sections at Design Gate review). Output side (§4–§9): conclusion and intuition before implementation detail, mental models for hard concepts, progressive complexity, KNOWN/INFERRED/ASSUMED/UNKNOWN separated. The standard binds interactive sessions, agent dispatch, and API/gateway surfaces (co-workspace injects the §14 short form into fresh sessions; `CO_WORKSPACE_INTERACTION_STANDARD=0` opts out).
 
 ### PM Team-Management Authority (ADR-0080)
 
@@ -403,6 +406,10 @@ PM owns team composition and skill-change rulings. Hiring and firing: PM decides
 ### PM Tier Semantics
 
 The tier of a dispatched subagent selects the model that the platform dispatch mechanism uses for that subagent. The tier of a session-hosted agent (the PM) is a minimum capability floor, because the user selects the session model. A higher model is allowed. A model below the floor is a warning. The rule applies on every platform. The PM states its model in one line, `PM running on: <model>`, in the header of its execution plan. Full decision: design 2026-09-29-pm-tier-capability-floor-design in the workspace root docs/designs/.
+
+## Hub-and-Spoke Topology
+
+Hubs (co-develop, co-design, co-security, co-work) own their domain doctrine and tools as SERVICE PROVIDERS to variant projects, not as superior organizations — co-work owns general business-collaboration doctrine (the analyst/content-writer/ms365-expert/project-coordinator/technical-writer family). Routine quality gates (code review, security scan, local QA) run LOCALLY through each project's own PM Gateway. Hard problems in dev/design/security domains escalate to the hub via delegation (the channel activates in Phase 3; until then use the upstream-request path per the governance workflow, docs/governance/agents/workflows.md). Security incidents are classified locally without pre-authorization: SEV1 = confirmed secret/credential exposure in a tracked repo → notify hub security PM + user immediately and block pushes; SEV2 = exploitable shared-infrastructure vulnerability → same-day hub report; SEV3 = routine finding → normal tickets. Final adjudication for any hub-spoke conflict: workspace-root PM. Operating runbook: docs/guides/hub-operator-guide.md (workspace root — not delivered to variant projects).
 
 <!-- COMMON-AGENTS:END -->
 ## §4: Other Workflows
