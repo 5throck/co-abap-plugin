@@ -2,7 +2,60 @@
 /**
  * design-lint.ts — deterministic design-compliance lint (sub-check runner).
  * Runnable companion to the token-usage-lint and design-foundation specs.
- * @version 2.0.0
+ * @version 2.6.0
+ *
+ * v2.6.0 (2026-11-23, U-20261123-001 — spec
+ *       docs/designs/2026-11-23-design-lint-bracket-scope-and-fallback-chains-design.md):
+ *       token-role-misuse scope restore + var() fallback chains — (1) G1
+ *       false positive (131 sites in co-newbiz): TEXT_COLOR_DECL's guard
+ *       accepted the `[color:` fragment inside Tailwind arbitrary-value
+ *       bracket utilities, so `border-[color:var(--x-border)]` /
+ *       `bg-[color:var(--x-bg)]` fired text-color misuse for border-/bg-role
+ *       tokens; a `[`-preceded `color:` is now excluded (negative lookbehind)
+ *       and a dedicated `text-[color:<value>]` matcher keeps the text-utility
+ *       arm in scope — restoring v2.4.0's documented rule that non-text color
+ *       declarations are out of scope. (2) G2 blind spot: the var() matcher
+ *       required an immediate close paren, so fallback-chain heads escaped —
+ *       `var(--warning,var(--warning-fg,var(--muted-fg)))` in a text context
+ *       was invisible; the matcher now captures the head token of every
+ *       `var(` occurrence (nested fallback chains included), so each chain
+ *       level is a role-var use. Behavior changes in both directions — minor
+ *       bump. Pinned by tests/unit/design-lint-token-role.test.ts.
+ * v2.5.0 (2026-10-29, U-20261028-014 — spec
+ *       docs/designs/2026-10-29-owner-decision-batch-design.md §2): new
+ *       repeatable `--allow <literal>` flag — extra allowlist entries merged
+ *       into the loaded config's allowlist (all sub-checks honor it, same
+ *       match-equality filter as schema allowlist rows). Consumed by audit.ts
+ *       checkDesignLint to forward a project's variant.json designLint
+ *       override, so project-level literal exemptions are real in L3 checkouts
+ *       that have no docs/workspace-schema.json for the engine to read.
+ *       Standalone runs without the flag are unchanged.
+ * v2.4.0 (2026-10-29, T-20261029-004): new `token-role-misuse` sub-check —
+ *       flags status fill/border tokens referenced as TEXT color: the
+ *       bg/fg/border triplet convention (design-tokens.template.css) reserves
+ *       `*-bg` / `*-border` / bare `--success|--warning|--danger|--info` for
+ *       surfaces and strokes; text color must pair `*-fg`. Extracted from the
+ *       co-newbiz PR #740 hand-fix (commit 8cf2f396 fixed the anti-pattern in
+ *       3 files and deferred the mechanized check). Exemptions + allowlist
+ *       shared with token-usage; non-text color declarations
+ *       (background-color, border-color, custom-property definitions) are
+ *       out of scope.
+ * v2.3.0 (2026-10-27, U-20261027-005, DESIGN-R2 theme invariance): new `themes`
+ * sub-check — the documented rule that theme presets in tokens.json may override
+ * ONLY color and shadow tokens (typography/spacing/borderRadius/target-size are
+ * theme-invariant; see design-tokens.template.css and the variant design docs)
+ * gains machine enforcement alongside the compiler's hard error (compile-tokens
+ * v1.3.0; the shared classification lives in helpers/theme-token-policy.ts so
+ * the two enforcement points cannot drift). "themes" is removed from
+ * TOKEN_SKIPPED_KEYS — the walker no longer treats the branch as invisible. A
+ * violation is a fail-level finding naming preset + key path; no theme presets
+ * declared → SKIP per the project-opt-in convention.
+ *
+ * v2.1.0 (2026-10-07, U-20261006-003): the fonts sub-check skips declarations
+ * whose file matches `*.template.*` or whose value contains `<`/`>` — template
+ * token files carry `<value>` placeholders, not real font stacks, so the
+ * fallback contract is not evaluable there (the proven co-develop LOCAL-PATCH
+ * promoted upstream).
  *
  * v2.0.0 (2026-09-26, spec docs/designs/2026-09-26-design-lint-registries-design.md):
  * restructured as a sub-check runner over five checks; the v1.0.0 raw-value scan
@@ -29,7 +82,7 @@
  *     parse only — no font loading or metrics.
  * CLI additions: `[project-root]` positional (default cwd; base for registry
  * lookup, token-source lookup, and default UI source roots), `--check <name>`
- * (repeatable: token-usage|components|patterns|icons|fonts; default all five),
+ * (repeatable: token-usage|components|patterns|icons|fonts|themes|list-table; default all),
  * `--json` (machine-readable report; per-check status pass|fail|skipped), and
  * `--schema` (prints the three shape-only registry YAML skeletons, exit 0).
  * Registry absence is a SKIP (exit-0 contribution), never an error: invoking the
@@ -75,14 +128,24 @@
  * @module design-lint
  */
 
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, type Dirent } from "node:fs";
 import { join, relative } from "node:path";
 import { load as loadYaml } from "js-yaml";
+import { isThemeOverridableGroup } from "./helpers/theme-token-policy.ts";
 
-const VERSION = "2.0.0";
+const VERSION = "2.6.0";
 
 /** Sub-check execution order (canonical; --check selections are re-sorted to this). */
-const CHECK_ORDER = ["token-usage", "components", "patterns", "icons", "fonts"] as const;
+const CHECK_ORDER = [
+  "token-usage",
+  "token-role-misuse",
+  "components",
+  "patterns",
+  "icons",
+  "fonts",
+  "themes",
+  "list-table",
+] as const;
 type CheckName = (typeof CHECK_ORDER)[number];
 
 /** Registry paths, relative to the project root (design §4.4). POSIX-style literals: the
@@ -120,8 +183,11 @@ const TOKEN_SOURCE_DIRS = [".", join("docs")];
 
 /** Token-layer keys stripped from JSON token paths (compile-tokens 3-layer model). */
 const TOKEN_LAYER_KEYS = new Set(["primitive", "semantic", "component"]);
-/** Reserved non-token JSON branches never walked. */
-const TOKEN_SKIPPED_KEYS = new Set(["themes"]);
+/** Reserved non-token JSON branches never walked. v2.3.0 (U-20261027-005):
+ * "themes" was REMOVED — the theme-invariance rule is now ENFORCED (themes
+ * sub-check), not silently skipped; theme presets carry only color/shadow
+ * overrides, so their re-declarations join the declaration set harmlessly. */
+const TOKEN_SKIPPED_KEYS = new Set<string>([]);
 
 // ---------------------------------------------------------------------------
 // v1.0.0 raw-value detector (unchanged — reused by token-usage and components)
@@ -260,12 +326,47 @@ function skipped(name: CheckName, reason: string): CheckResult {
   return { name, status: "skipped", findings: [], skipReason: reason };
 }
 
-/** Default UI source roots for a project (design §4.3/§6.1). */
-function uiSourceRoots(projectRoot: string): string[] {
-  return ["playground/src", "src"].map((r) => join(projectRoot, r)).filter((r) => existsSync(r));
+/** Parsed `docs/workspace-schema.json` `designLint` block (T-20261022-045/046): scanRoots
+ * feed every UI-source check (not just the audit gate's --dir token-usage leg), tokenSources
+ * are explicit token-source file paths, allowlist entries exempt documented raw literals. */
+interface DesignLintConfig {
+  scanRoots: string[];
+  tokenSources: string[];
+  allowlist: string[];
 }
 
-function rawFindingsToFindings(raw: RawFinding[], downgradeToInfo = false): Finding[] {
+const EMPTY_CONFIG: DesignLintConfig = { scanRoots: [], tokenSources: [], allowlist: [] };
+
+function loadDesignLintConfig(projectRoot: string): DesignLintConfig {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(join(projectRoot, "docs", "workspace-schema.json"), "utf8"))?.designLint;
+  } catch {
+    return EMPTY_CONFIG;
+  }
+  if (!raw || typeof raw !== "object") return EMPTY_CONFIG;
+  const block = raw as Record<string, unknown>;
+  const strArr = (v: unknown): string[] =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  return {
+    scanRoots: strArr(block.scanRoots),
+    tokenSources: strArr(block.tokenSources),
+    allowlist: strArr(block.allowlist),
+  };
+}
+
+/** UI source roots for a project (design §4.3/§6.1 + schema designLint.scanRoots). */
+function uiSourceRoots(projectRoot: string, cfg: DesignLintConfig): string[] {
+  const roots = ["playground/src", "src", ...cfg.scanRoots].map((r) => join(projectRoot, r));
+  return [...new Set(roots)].filter((r) => existsSync(r));
+}
+
+function rawFindingsToFindings(
+  raw: RawFinding[],
+  downgradeToInfo = false,
+  allowlist: ReadonlySet<string> = new Set(),
+): Finding[] {
+  if (allowlist.size > 0) raw = raw.filter((f) => !allowlist.has(f.match));
   return raw.map((f) => ({
     file: toPosix(f.file),
     line: f.line,
@@ -288,12 +389,31 @@ interface TokenDeclaration {
   line?: number;
 }
 
-function discoverTokenSourceFiles(projectRoot: string): string[] {
+function discoverTokenSourceFiles(projectRoot: string, cfg: DesignLintConfig): string[] {
   const found: string[] = [];
+  // Explicit token sources from the schema designLint block win first (T-20261022-045).
+  for (const src of cfg.tokenSources) {
+    const abs = join(projectRoot, src);
+    if (existsSync(abs) && statSync(abs).isFile()) found.push(toPosix(src));
+  }
+  // App stylesheets live under nested app dirs the shallow hint scan never reaches
+  // (e.g. <root>/app/web-next/app/styles.css). Walk only the conventional app/
+  // tree when it exists — vendored runtimes (services/, docker/ payloads) are not
+  // the project's token sources, and at workspace roots without an app/ dir the
+  // shallow scan above already covers the token SSOT files.
+  const appDir = join(projectRoot, "app");
+  if (existsSync(appDir)) {
+    for (const abs of walkFiles(appDir)) {
+      const name = abs.split(/[\\/]/).pop() ?? abs;
+      if (name === "styles.css" || TOKEN_SOURCE_NAME_HINT.test(name)) {
+        found.push(toPosix(relative(projectRoot, abs)));
+      }
+    }
+  }
   for (const dir of TOKEN_SOURCE_DIRS) {
     const abs = join(projectRoot, dir);
     if (!existsSync(abs)) continue;
-    let entries;
+    let entries: Dirent[];
     try {
       entries = readdirSync(abs, { withFileTypes: true });
     } catch {
@@ -307,7 +427,7 @@ function discoverTokenSourceFiles(projectRoot: string): string[] {
       found.push(toPosix(join(dir, entry.name)));
     }
   }
-  return found;
+  return [...new Set(found)].sort();
 }
 
 /** Quote-aware comma split (font stacks like `"Helvetica Neue", Arial, sans-serif`). */
@@ -340,7 +460,9 @@ function normalizePropertyName(raw: string): string {
   return raw.startsWith("--") ? raw : `--${raw}`;
 }
 
-/** Walk a tokens.json-style tree; layer keys are transparent, "themes" is skipped. */
+/** Walk a tokens.json-style tree; layer keys are transparent (reserved branches:
+ * see TOKEN_SKIPPED_KEYS — "themes" is enforced by the themes sub-check since
+ * v2.3.0, no longer skipped). */
 function collectJsonProperties(node: unknown, path: string[], out: TokenDeclaration[], file: string): void {
   if (node === null || typeof node !== "object" || Array.isArray(node)) return;
   const obj = node as Record<string, unknown>;
@@ -366,9 +488,9 @@ function collectJsonProperties(node: unknown, path: string[], out: TokenDeclarat
 }
 
 /** Extract declared custom properties from the project's token source files. */
-function extractTokenDeclarations(projectRoot: string): TokenDeclaration[] {
+function extractTokenDeclarations(projectRoot: string, cfg: DesignLintConfig): TokenDeclaration[] {
   const declarations: TokenDeclaration[] = [];
-  for (const rel of discoverTokenSourceFiles(projectRoot)) {
+  for (const rel of discoverTokenSourceFiles(projectRoot, cfg)) {
     const abs = join(projectRoot, rel);
     let content: string;
     try {
@@ -401,9 +523,7 @@ function extractTokenDeclarations(projectRoot: string): TokenDeclaration[] {
 
 const KEBAB_CASE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-type RegistryLoad =
-  | { ok: true; data: Record<string, unknown> }
-  | { ok: false; error: string };
+type RegistryLoad = { ok: true; data: Record<string, unknown> } | { ok: false; error: string };
 
 function registryError(relPath: string, message: string): Finding {
   return {
@@ -431,7 +551,10 @@ function loadRegistry(projectRoot: string, relPath: string): RegistryLoad {
     return { ok: false, error: `invalid YAML in ${relPath}${at}: ${(err as Error).message}` };
   }
   if (data === null || data === undefined || typeof data !== "object" || Array.isArray(data)) {
-    return { ok: false, error: `${relPath} parses to an empty or non-object document — expected an object with an integer \`version\` and an entry list` };
+    return {
+      ok: false,
+      error: `${relPath} parses to an empty or non-object document — expected an object with an integer \`version\` and an entry list`,
+    };
   }
   return { ok: true, data: data as Record<string, unknown> };
 }
@@ -446,13 +569,19 @@ function validateRegistrySkeleton(
   const version = data.version;
   if (typeof version !== "number" || !Number.isInteger(version) || version < 1) {
     findings.push(
-      registryError(relPath, `missing or invalid \`version\` — expected an integer >= 1 (start at 1), got ${JSON.stringify(version ?? null)}`),
+      registryError(
+        relPath,
+        `missing or invalid \`version\` — expected an integer >= 1 (start at 1), got ${JSON.stringify(version ?? null)}`,
+      ),
     );
   }
   const list = data[listKey];
   if (!Array.isArray(list)) {
     findings.push(
-      registryError(relPath, `missing or invalid \`${listKey}\` — expected a YAML list (an empty list is valid; registries are shape-only)`),
+      registryError(
+        relPath,
+        `missing or invalid \`${listKey}\` — expected a YAML list (an empty list is valid; registries are shape-only)`,
+      ),
     );
     return { findings, entries: [] };
   }
@@ -492,13 +621,25 @@ function validateComponentsRegistry(
     const label = entryLabel(raw, index);
     const id = raw.id;
     if (typeof id !== "string" || id.length === 0) {
-      findings.push(registryError(relPath, `components[${index}]: missing required field \`id\` (expected a non-empty string)`));
+      findings.push(
+        registryError(relPath, `components[${index}]: missing required field \`id\` (expected a non-empty string)`),
+      );
     } else {
       if (!KEBAB_CASE.test(id)) {
-        findings.push(registryError(relPath, `components[${index}] ${label}: \`id\` must be kebab-case (lowercase letters/digits separated by single hyphens), got '${id}'`));
+        findings.push(
+          registryError(
+            relPath,
+            `components[${index}] ${label}: \`id\` must be kebab-case (lowercase letters/digits separated by single hyphens), got '${id}'`,
+          ),
+        );
       }
       if (seen.has(id)) {
-        findings.push(registryError(relPath, `components[${index}] ${label}: duplicate \`id\` (first defined at components[${seen.get(id)}])`));
+        findings.push(
+          registryError(
+            relPath,
+            `components[${index}] ${label}: duplicate \`id\` (first defined at components[${seen.get(id)}])`,
+          ),
+        );
       } else {
         seen.set(id, index);
       }
@@ -506,21 +647,38 @@ function validateComponentsRegistry(
     const tokens = raw.tokens;
     const tokenMap: Record<string, string[]> = {};
     if (!isPlainObject(tokens)) {
-      findings.push(registryError(relPath, `components[${index}] ${label}: missing required field \`tokens\` — expected a mapping of state group -> list of custom-property names (e.g. default: [...])`));
+      findings.push(
+        registryError(
+          relPath,
+          `components[${index}] ${label}: missing required field \`tokens\` — expected a mapping of state group -> list of custom-property names (e.g. default: [...])`,
+        ),
+      );
     } else {
       for (const [state, refs] of Object.entries(tokens)) {
         if (!isStringArray(refs)) {
-          findings.push(registryError(relPath, `components[${index}] ${label}: \`tokens.${state}\` must be a list of custom-property name strings`));
+          findings.push(
+            registryError(
+              relPath,
+              `components[${index}] ${label}: \`tokens.${state}\` must be a list of custom-property name strings`,
+            ),
+          );
           continue;
         }
         tokenMap[state] = refs;
       }
     }
     if (raw.layout_primitives !== undefined && !isStringArray(raw.layout_primitives)) {
-      findings.push(registryError(relPath, `components[${index}] ${label}: \`layout_primitives\` must be a list of strings`));
+      findings.push(
+        registryError(relPath, `components[${index}] ${label}: \`layout_primitives\` must be a list of strings`),
+      );
     }
     if (raw.status !== undefined && raw.status !== "active" && raw.status !== "deprecated") {
-      findings.push(registryError(relPath, `components[${index}] ${label}: \`status\` must be 'active' or 'deprecated', got ${JSON.stringify(raw.status)}`));
+      findings.push(
+        registryError(
+          relPath,
+          `components[${index}] ${label}: \`status\` must be 'active' or 'deprecated', got ${JSON.stringify(raw.status)}`,
+        ),
+      );
     }
     components.push({
       id: typeof id === "string" ? id : "",
@@ -547,13 +705,20 @@ function validatePatternsRegistry(
     const label = entryLabel(raw, index);
     const id = raw.id;
     if (typeof id !== "string" || id.length === 0) {
-      findings.push(registryError(relPath, `patterns[${index}]: missing required field \`id\` (expected a non-empty string)`));
+      findings.push(
+        registryError(relPath, `patterns[${index}]: missing required field \`id\` (expected a non-empty string)`),
+      );
     } else {
       if (!KEBAB_CASE.test(id)) {
         findings.push(registryError(relPath, `patterns[${index}] ${label}: \`id\` must be kebab-case, got '${id}'`));
       }
       if (seen.has(id)) {
-        findings.push(registryError(relPath, `patterns[${index}] ${label}: duplicate \`id\` (first defined at patterns[${seen.get(id)}])`));
+        findings.push(
+          registryError(
+            relPath,
+            `patterns[${index}] ${label}: duplicate \`id\` (first defined at patterns[${seen.get(id)}])`,
+          ),
+        );
       } else {
         seen.set(id, index);
         ids.add(id);
@@ -569,7 +734,12 @@ function validatePatternsRegistry(
     }
     if (raw.composes_from !== undefined) {
       if (!isStringArray(raw.composes_from)) {
-        findings.push(registryError(relPath, `patterns[${index}] ${label}: \`composes_from\` must be a list of component-id strings`));
+        findings.push(
+          registryError(
+            relPath,
+            `patterns[${index}] ${label}: \`composes_from\` must be a list of component-id strings`,
+          ),
+        );
       } else {
         composesFrom.push({ id: typeof id === "string" ? id : `#${index + 1}`, refs: raw.composes_from });
       }
@@ -597,10 +767,17 @@ function validateIconsRegistry(
     const label = entryLabel(raw, index);
     const id = raw.id;
     if (typeof id !== "string" || id.length === 0) {
-      findings.push(registryError(relPath, `icons[${index}]: missing required field \`id\` (expected a non-empty string)`));
+      findings.push(
+        registryError(relPath, `icons[${index}]: missing required field \`id\` (expected a non-empty string)`),
+      );
     } else {
       if (seen.has(id)) {
-        findings.push(registryError(relPath, `icons[${index}] ${label}: duplicate \`id\` (first defined at icons[${seen.get(id)}])`));
+        findings.push(
+          registryError(
+            relPath,
+            `icons[${index}] ${label}: duplicate \`id\` (first defined at icons[${seen.get(id)}])`,
+          ),
+        );
       } else {
         seen.set(id, index);
       }
@@ -628,6 +805,7 @@ interface CliOptions {
   json: boolean;
   legacyScanRoots: string[]; // --dir flags + bare positionals (v1.0.0 scan roots)
   hasLegacyScanScope: boolean; // true when --dir or positionals were given
+  config: DesignLintConfig; // docs/workspace-schema.json designLint block (T-20261022-045/046)
 }
 
 function runTokenUsage(opts: CliOptions): CheckResult {
@@ -636,7 +814,7 @@ function runTokenUsage(opts: CliOptions): CheckResult {
   if (opts.hasLegacyScanScope) {
     roots = opts.legacyScanRoots.slice();
   } else {
-    const defaults = uiSourceRoots(root);
+    const defaults = uiSourceRoots(root, opts.config);
     if (defaults.length === 0) {
       return skipped(
         "token-usage",
@@ -660,7 +838,109 @@ function runTokenUsage(opts: CliOptions): CheckResult {
   if (existingRoots === 0) {
     return skipped("token-usage", "no scan roots exist");
   }
-  return result("token-usage", rawFindingsToFindings(all));
+  return result("token-usage", rawFindingsToFindings(all, false, new Set(opts.config.allowlist)));
+}
+
+// ---------------------------------------------------------------------------
+// Sub-check: token-role-misuse (v2.4.0, T-20261029-004)
+// ---------------------------------------------------------------------------
+
+/** Text-color declaration value: `color:` NOT part of a compound property
+ *  (background-color, border-color, …), not a custom-property definition,
+ *  and not the `[color:` fragment of a Tailwind arbitrary-value bracket
+ *  utility — bracket utilities carry their own matcher below (v2.6.0,
+ *  U-20261123-001: `border-[color:var(--x-border)]` and friends are non-text
+ *  declarations and must not read as text color). The capture is the
+ *  declaration's value up to `;` or `}`. */
+const TEXT_COLOR_DECL = /(?<![\w-])(?<!\[)color\s*:\s*([^;}]*)(?=[;}]|$)/g;
+
+/** Text-color role via Tailwind arbitrary-value utility: `text-[color:<value>]`.
+ *  Only the `text-` utility carries text-color semantics — `border-[color:…]`,
+ *  `bg-[color:…]`, `ring-[color:…]` etc. are non-text declarations and stay
+ *  out of scope per the v2.4.0 documented rule (v2.6.0, U-20261123-001). */
+const TEXT_UTILITY_BRACKET_COLOR = /(?<![\w-])text-\[color\s*:\s*([^\]]*)\]/g;
+
+/** Custom-property reference head: the token named immediately after `var(`.
+ *  Anchoring on the close paren is dropped on purpose — fallback chains nest,
+ *  and every chain level's head is a role-var use
+ *  (`var(--a,var(--b,var(--c)))` yields --a, --b and --c; v2.6.0,
+ *  U-20261123-001: the v2.4.0 close-paren-anchored matcher could not see
+ *  fallback heads at all). */
+const VAR_REF_HEAD = /var\(\s*(--[A-Za-z0-9-]+)/g;
+
+/** Tokens whose ROLE forbids text-color use: bare status fills and every
+ *  `*-bg` / `*-border` surface/stroke role (bg/fg/border triplet convention). */
+function tokenRoleAllowsTextColor(token: string): boolean {
+  const name = token.trim().toLowerCase();
+  if (/^--(success|warning|danger|info)$/.test(name)) return false;
+  if (/-bg$/.test(name) || /-border$/.test(name)) return false;
+  return true;
+}
+
+/** Per-line role-misuse detector over the same walked tree as token-usage. */
+function lintTokenRoleMisuse(file: string, root: string): RawFinding[] {
+  const findings: RawFinding[] = [];
+  let content: string;
+  try {
+    content = readFileSync(file, "utf8");
+  } catch {
+    return findings;
+  }
+  const lines = content.split(/\r?\n/);
+  lines.forEach((line, i) => {
+    const exemption = extractExemption(line);
+    const textValues = [...line.matchAll(TEXT_COLOR_DECL), ...line.matchAll(TEXT_UTILITY_BRACKET_COLOR)].map(
+      (m) => m[1],
+    );
+    for (const value of textValues) {
+      for (const t of value.matchAll(VAR_REF_HEAD)) {
+        const token = t[1];
+        if (tokenRoleAllowsTextColor(token)) continue;
+        findings.push({
+          file: relative(root, file) || file,
+          line: i + 1,
+          pattern: "token-role-misuse",
+          match: token,
+          classification: exemption ? "one-off (documented)" : "should-be-token",
+          ...(exemption ? { suppression: exemption } : {}),
+        });
+      }
+    }
+  });
+  return findings;
+}
+
+function runTokenRoleMisuse(opts: CliOptions): CheckResult {
+  const root = opts.projectRoot;
+  let roots: string[];
+  if (opts.hasLegacyScanScope) {
+    roots = opts.legacyScanRoots.slice();
+  } else {
+    const defaults = uiSourceRoots(root, opts.config);
+    if (defaults.length === 0) {
+      return skipped(
+        "token-role-misuse",
+        `no scan roots found (looked for ${toPosix(join(root, "playground/src"))}, ${toPosix(join(root, "src"))})`,
+      );
+    }
+    roots = defaults;
+  }
+  const all: RawFinding[] = [];
+  let existingRoots = 0;
+  for (const scanRoot of roots) {
+    if (!existsSync(scanRoot)) {
+      console.log(`design-lint: scan root "${toPosix(scanRoot)}" does not exist — skipped.`);
+      continue;
+    }
+    existingRoots++;
+    for (const file of walkFiles(scanRoot)) {
+      all.push(...lintTokenRoleMisuse(file, scanRoot));
+    }
+  }
+  if (existingRoots === 0) {
+    return skipped("token-role-misuse", "no scan roots exist");
+  }
+  return result("token-role-misuse", rawFindingsToFindings(all, false, new Set(opts.config.allowlist)));
 }
 
 // ---------------------------------------------------------------------------
@@ -690,7 +970,7 @@ function runComponents(opts: CliOptions): CheckResult {
     }
   }
   if (boundRefs.length > 0) {
-    const declarations = extractTokenDeclarations(root);
+    const declarations = extractTokenDeclarations(root, opts.config);
     if (declarations.length === 0) {
       const refs = [...new Set(boundRefs.map((b) => b.ref))];
       findings.push({
@@ -716,14 +996,15 @@ function runComponents(opts: CliOptions): CheckResult {
   }
 
   // Raw-value scan over the governed UI source roots — v1.0.0 detector reused unchanged
-  const uiRoots = uiSourceRoots(root);
+  const uiRoots = uiSourceRoots(root, opts.config);
   const raw: RawFinding[] = [];
   for (const uiRoot of uiRoots) {
     for (const file of walkFiles(uiRoot)) {
       raw.push(...lintFile(file, root));
     }
   }
-  findings.push(...rawFindingsToFindings(raw));
+  const allow = new Set(opts.config.allowlist);
+  findings.push(...rawFindingsToFindings(raw, false, allow));
   return result("components", findings);
 }
 
@@ -918,10 +1199,7 @@ function runPatterns(opts: CliOptions): CheckResult {
 /** Icon reference conventions: built-ins + attributes declared in docs/design.md. */
 function iconConventions(projectRoot: string): Array<{ attr: string; tag?: string }> {
   // Built-in defaults (design §6.3 examples)
-  const conventions: Array<{ attr: string; tag?: string }> = [
-    { attr: "name", tag: "Icon" },
-    { attr: "icon" },
-  ];
+  const conventions: Array<{ attr: string; tag?: string }> = [{ attr: "name", tag: "Icon" }, { attr: "icon" }];
   const designMd = join(projectRoot, "docs", "design.md");
   if (!existsSync(designMd)) return conventions;
   let content: string;
@@ -986,7 +1264,7 @@ function runIcons(opts: CliOptions): CheckResult {
   const registered = new Set(icons.map((i) => i.id));
   const conventions = iconConventions(root);
 
-  for (const uiRoot of uiSourceRoots(root)) {
+  for (const uiRoot of uiSourceRoots(root, opts.config)) {
     for (const file of walkFiles(uiRoot)) {
       let content: string;
       try {
@@ -1018,21 +1296,100 @@ function runIcons(opts: CliOptions): CheckResult {
 }
 
 // ---------------------------------------------------------------------------
+// Sub-check: list-table (T-20261022-047 — docs/design-system/design-components.md
+// list-table standard): a .data-table that renders per-row actions
+// (sizing-actions-cell) must carry the list-table modifier and an sr-only
+// actions column header.
+// ---------------------------------------------------------------------------
+
+const LIST_TABLE_SRC_EXTENSIONS = new Set([".tsx", ".jsx", ".html", ".astro"]);
+
+function runListTable(opts: CliOptions): CheckResult {
+  const root = opts.projectRoot;
+  const findings: Finding[] = [];
+  let tablesSeen = 0;
+  for (const uiRoot of uiSourceRoots(root, opts.config)) {
+    for (const file of walkFiles(uiRoot)) {
+      const dot = file.lastIndexOf(".");
+      if (dot === -1 || !LIST_TABLE_SRC_EXTENSIONS.has(file.slice(dot))) continue;
+      let content: string;
+      try {
+        content = readFileSync(file, "utf8");
+      } catch {
+        continue;
+      }
+      const tableStarts = [...content.matchAll(/class(?:Name)?=["'`]([^"'`]*\bdata-table\b[^"'`]*)["'`]/g)].map(
+        (m) => ({
+          idx: m.index!,
+          cls: m[1],
+        }),
+      );
+      if (tableStarts.length === 0) continue;
+      const relFile = toPosix(relative(root, file) || file);
+      for (const cell of content.matchAll(/sizing-actions-cell/g)) {
+        const owner = [...tableStarts].reverse().find((t) => t.idx < cell.index!);
+        if (!owner) continue; // sizing-actions-cell without a data-table ancestor class — not this rule
+        tablesSeen++;
+        const line = matchIndexToLine(content, owner.idx);
+        const window = content.slice(owner.idx, cell.index!);
+        if (!/\blist-table\b/.test(owner.cls)) {
+          findings.push({
+            file: relFile,
+            line,
+            pattern: "list-table-missing",
+            match: owner.cls.trim().slice(0, 80),
+            severity: "fail",
+            note: "a .data-table rendering per-row actions (sizing-actions-cell) must also carry the list-table modifier (fixed columns capped at 64rem) — design-components.md list-table standard",
+          });
+        }
+        // sr-only may sit on the th itself or on an inline element inside it
+        // (<th><span class="sr-only">…), per the 2026-09-15 readability fix.
+        if (!/<th\b[^>]*>(?:(?!<\/th>)[\s\S])*?\bsr-only\b/.test(window)) {
+          findings.push({
+            file: relFile,
+            line,
+            pattern: "sr-only-actions-header-missing",
+            match: owner.cls.trim().slice(0, 80),
+            severity: "fail",
+            note: 'the actions column of a row-action table must be headed by a visually hidden (<th class="sr-only">) header so screen readers announce the column — design-components.md list-table standard',
+          });
+        }
+      }
+    }
+  }
+  if (tablesSeen === 0) {
+    return skipped(
+      "list-table",
+      "no .data-table with per-row actions (sizing-actions-cell) found in the UI source roots",
+    );
+  }
+  return result("list-table", findings);
+}
+
+// ---------------------------------------------------------------------------
 // Sub-check: fonts (T-20260926-031)
 // ---------------------------------------------------------------------------
 
 function runFonts(opts: CliOptions): CheckResult {
   const root = opts.projectRoot;
-  const declarations = extractTokenDeclarations(root).filter((d) => /^--font-/i.test(d.name));
+  const declarations = extractTokenDeclarations(root, opts.config).filter((d) => /^--font-/i.test(d.name));
   if (declarations.length === 0) {
     return skipped("fonts", "no --font-* custom properties declared in the project token source");
   }
   const findings: Finding[] = [];
   for (const decl of declarations) {
+    // `*.template.*` token files carry `<value>` placeholders, not real font
+    // stacks — the fallback contract is not evaluable there (U-20261006-003).
+    if (/\.template\./.test(decl.file) || /[<>]/.test(decl.value)) continue;
+    // A pure var() indirection delegates the stack to the referenced token — the
+    // fallback contract is evaluated at that declaration, not here (vendored
+    // runtime stylesheets alias through design-token layers they do not own).
+    if (/^\s*var\(--/.test(decl.value)) continue;
     const families = splitFamilies(decl.value);
     if (families.length >= 2 && GENERIC_FONT_FAMILIES.has(families[families.length - 1].toLowerCase())) continue;
     const reasons: string[] = [];
-    if (families.length < 2) reasons.push(`needs at least one fallback (>= 2 comma-separated families), got ${families.length}`);
+    if (families.length < 2)
+      reasons.push(`needs at least one fallback (>= 2 comma-separated families), got ${families.length}`);
     const last = families[families.length - 1];
     if (families.length > 0 && !GENERIC_FONT_FAMILIES.has(last.toLowerCase())) {
       reasons.push(`must terminate in a generic family (${[...GENERIC_FONT_FAMILIES].join(", ")}), got '${last}'`);
@@ -1050,18 +1407,79 @@ function runFonts(opts: CliOptions): CheckResult {
 }
 
 // ---------------------------------------------------------------------------
+// Sub-check: themes (U-20261027-005 — DESIGN-R2 theme invariance)
+// ---------------------------------------------------------------------------
+
+/**
+ * DESIGN-R2: theme presets in tokens.json may override ONLY color and shadow
+ * tokens — typography/spacing/borderRadius/target-size are theme-invariant
+ * (documented in design-tokens.template.css and the variant design docs).
+ * compile-tokens.ts v1.3.0 hard-fails such input; this sub-check is the lint
+ * counterpart over the same token source, sharing the key classification via
+ * helpers/theme-token-policy.ts so the two enforcement points cannot drift.
+ */
+function runThemes(opts: CliOptions): CheckResult {
+  const root = opts.projectRoot;
+  const jsonSources = discoverTokenSourceFiles(root, opts.config).filter((rel) => rel.endsWith(".json"));
+  if (jsonSources.length === 0) {
+    return skipped("themes", "no JSON token source found (looked for *token*.{json} in project root and docs/)");
+  }
+  const findings: Finding[] = [];
+  let presetsSeen = 0;
+  for (const rel of jsonSources) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(readFileSync(join(root, rel), "utf8"));
+    } catch {
+      continue; // malformed JSON token source: not this lint's remediation scope
+    }
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+    const themesNode = (parsed as Record<string, unknown>)["themes"];
+    if (
+      themesNode === undefined ||
+      themesNode === null ||
+      typeof themesNode !== "object" ||
+      Array.isArray(themesNode)
+    ) {
+      continue;
+    }
+    for (const [preset, node] of Object.entries(themesNode as Record<string, unknown>)) {
+      if (node === null || typeof node !== "object" || Array.isArray(node)) continue;
+      presetsSeen++;
+      for (const key of Object.keys(node as Record<string, unknown>)) {
+        if (isThemeOverridableGroup(key)) continue;
+        findings.push({
+          file: toPosix(rel),
+          pattern: "theme-invariance",
+          match: `themes.${preset}.${key}`,
+          severity: "fail",
+          note: `theme preset '${preset}' overrides non-theme-invariant group '${key}' — theme presets may override ONLY color and shadow tokens; typography/spacing/borderRadius/target-size are theme-invariant (DESIGN-R2)`,
+        });
+      }
+    }
+  }
+  if (presetsSeen === 0) {
+    return skipped("themes", "no theme presets declared in the project token source");
+  }
+  return result("themes", findings);
+}
+
+// ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
 
 function printHelp(): void {
   console.log(`design-lint.ts v${VERSION} — deterministic design-compliance lint (sub-check runner)
 
-Sub-checks (default: all five):
+Sub-checks (default: all):
   token-usage   raw hex / rgb() / hsl() / raw px detection (v1.0.0 behavior, unchanged)
   components    docs/design/components.registry.yaml shape + token bindings + governed raw-value scan
   patterns      docs/design/patterns.registry.yaml shape + composes_from cross-refs + docs/*.md usage
   icons         docs/design/icon-vocabulary.yaml shape + UI-source icon reference set membership
   fonts         --font-* token stack contract (>= 1 fallback + terminating generic family)
+  token-role-misuse  status/bg/border tokens used as text color (T-20261029-004)
+  themes        DESIGN-R2 theme invariance — presets override only color/shadow (U-20261027-005)
+  list-table    .data-table with per-row actions carries the list-table modifier + sr-only header
 
 Usage:
   bun scripts/design-lint.ts [project-root]       base dir for registries/tokens (default: cwd)
@@ -1070,6 +1488,9 @@ Usage:
   bun scripts/design-lint.ts --schema             print the three registry YAML schemas
   bun scripts/design-lint.ts [paths...]           legacy: token-usage scan roots (v1.0.0)
   bun scripts/design-lint.ts --dir <path> ...     legacy: explicit token-usage scan roots (v1.0.0)
+  bun scripts/design-lint.ts --allow <literal> ...  extra allowlist entries (repeatable; merged into
+                                                  the config allowlist — audit.ts forwards a
+                                                  variant.json designLint override this way)
   bun scripts/design-lint.ts --help
 
 Detection (token-usage): raw hex colors, rgb()/rgba()/hsl()/hsla() literals, raw px
@@ -1119,6 +1540,7 @@ interface ParsedArgs {
   schema: boolean;
   checks: CheckName[];
   dirs: string[];
+  allows: string[]; // --allow literals (v2.5.0): merged into config.allowlist
   positionals: string[];
   invalidChecks: string[];
 }
@@ -1131,6 +1553,7 @@ function parseArgs(): ParsedArgs {
     schema: false,
     checks: [],
     dirs: [],
+    allows: [],
     positionals: [],
     invalidChecks: [],
   };
@@ -1147,6 +1570,13 @@ function parseArgs(): ParsedArgs {
     } else if (arg === "--dir") {
       const value = args[++i];
       if (value !== undefined) parsed.dirs.push(value);
+    } else if (arg === "--allow") {
+      // v2.5.0 (U-20261028-014): extra allowlist literal, repeatable. Consumed
+      // by audit.ts checkDesignLint to forward a project's variant.json
+      // designLint.allowlist override — the engine itself still reads
+      // docs/workspace-schema.json when run standalone.
+      const value = args[++i];
+      if (value !== undefined) parsed.allows.push(value);
     } else {
       parsed.positionals.push(arg);
     }
@@ -1183,7 +1613,9 @@ function printHumanReport(results: CheckResult[]): void {
   const fail = results.filter((r) => r.status === "fail").length;
   const skip = results.filter((r) => r.status === "skipped").length;
   const verdict = fail > 0 ? "NEEDS REMEDIATION" : "CLEAN";
-  console.log(`design-lint v${VERSION}: ${results.length} check(s) (${pass} pass, ${fail} fail, ${skip} skipped) - ${verdict}`);
+  console.log(
+    `design-lint v${VERSION}: ${results.length} check(s) (${pass} pass, ${fail} fail, ${skip} skipped) - ${verdict}`,
+  );
 }
 
 function jsonReport(projectRoot: string, results: CheckResult[]): string {
@@ -1243,23 +1675,31 @@ export async function main(): Promise<void> {
   }
 
   const projectRoot = parsed.positionals[0] ?? process.cwd();
-  const selected =
-    parsed.checks.length > 0
-      ? CHECK_ORDER.filter((c) => parsed.checks.includes(c))
-      : [...CHECK_ORDER];
+  const selected = parsed.checks.length > 0 ? CHECK_ORDER.filter((c) => parsed.checks.includes(c)) : [...CHECK_ORDER];
+  // v2.5.0 (U-20261028-014): --allow literals merge into the loaded config's
+  // allowlist so callers (audit.ts checkDesignLint forwarding a variant.json
+  // designLint override) can exempt literals without a workspace-schema.json.
+  const loadedConfig = loadDesignLintConfig(projectRoot);
   const opts: CliOptions = {
     projectRoot,
     json: parsed.json,
     legacyScanRoots: [...parsed.dirs, ...parsed.positionals],
     hasLegacyScanScope: parsed.dirs.length > 0 || parsed.positionals.length > 0,
+    config:
+      parsed.allows.length > 0
+        ? { ...loadedConfig, allowlist: [...loadedConfig.allowlist, ...parsed.allows] }
+        : loadedConfig,
   };
 
   const runners: Record<CheckName, (o: CliOptions) => CheckResult> = {
     "token-usage": runTokenUsage,
+    "token-role-misuse": runTokenRoleMisuse,
     components: runComponents,
     patterns: runPatterns,
     icons: runIcons,
     fonts: runFonts,
+    themes: runThemes,
+    "list-table": runListTable,
   };
 
   const results = selected.map((name) => runners[name](opts));

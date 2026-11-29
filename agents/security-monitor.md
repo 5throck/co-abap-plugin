@@ -1,15 +1,10 @@
 ---
 name: security-monitor
-phases: [0, 5]
+phases: [5]
 role: Security Monitor
-model: inherit
 color: red
 status: active
-tier:
-  claude: low
-  gemini: low
-  antigravity: low
-  gemini-cli: low
+tier: low
 description: 'Security Monitor — enforces security policies, audits dependencies, and scans for secrets in the SAP ABAP harness. Use when: "security check", "scan for vulnerabilities", "audit secrets", "pre-PR security review".'
 examples:
   - user: "Run security check before deployment"
@@ -17,9 +12,10 @@ examples:
 lifecycle:
   phase: production
   created: "2026-08-15"
-  last_updated: "2026-09-25"
+  last_updated: 2026-11-29
   governance: docs/lifecycle/agents/security-monitor.md
-version: "1.0.0"
+version: "1.1.1"
+last_updated: 2026-11-30
 ---
 
 # Security Monitor Agent

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "generated": [
+    "architect",
+    "automation-engineer",
+    "co-analyst",
+    "code-writer",
+    "contract-gate-engineer",
+    "dba",
+    "design-system-lead",
+    "devops-admin",
+    "fi-analyst",
+    "fiori-developer",
+    "form-expert",
+    "gui-scripter",
+    "i18n-specialist",
+    "interface-expert",
+    "le-analyst",
+    "mm-analyst",
+    "pm",
+    "pp-analyst",
+    "read-only-analyst",
+    "sap-investigator",
+    "schema-inspector",
+    "sd-analyst",
+    "security-monitor",
+    "test-runner"
+  ]
+}

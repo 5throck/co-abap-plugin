@@ -1,8 +1,10 @@
 {
   "mcpServers": {
     "abap": {
-      "command": "vsp",
+      "command": "bun",
       "args": [
+        "scripts/sap-mcp-proxy.ts",
+        "--",
         "--mode",
         "hyperfocused"
       ],

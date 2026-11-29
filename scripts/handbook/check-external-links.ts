@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // scripts/handbook/check-external-links.ts
 // L4 — External link validation for handbook HTML files.
-// @version 1.2.0
+// @version 1.3.0
 // Extends the internal-only check-links.ts by testing external URLs:
 //   1. Extracts all <a href="http..."> links from HTML files
 //   2. Performs HTTP HEAD requests with redirect following (max 5 hops)
@@ -39,6 +39,15 @@ const SKIP_DOMAINS = new Set([
   // TLS-fingerprint (JA3) blocking: sites verified healthy via curl but 403 any Node.js client regardless of headers
   "whatismyipaddress.com",
   "platform.deepseek.com",
+  // Korean FSS DART portal: ignores non-browser TLS clients (Node HEAD/GET times out; site is
+  // healthy via browser/curl) — same JA3-style behavior as the entries above
+  "opendart.fss.or.kr",
+  // Korean public open-data portals (.go.kr family): intermittently 403/timeout Node clients from
+  // overseas CI runners (geo/bot filtering) — flaky CI failures even though the sites are healthy
+  "open.law.go.kr",
+  "www.law.go.kr",
+  "kosis.kr",
+  "www.data.go.kr",
 ]);
 
 // ---------------------------------------------------------------------------
@@ -93,11 +102,12 @@ function checkUrl(urlStr: string): Promise<CheckResult | "TIMEOUT" | "ERROR"> {
           method: currentMethod,
           timeout: TIMEOUT_MS,
           headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
             "Accept-Language": "en-US,en;q=0.9",
             "Accept-Encoding": "gzip, deflate, br",
-            "Connection": "keep-alive",
+            Connection: "keep-alive",
             "Upgrade-Insecure-Requests": "1",
           },
         },
@@ -182,11 +192,7 @@ function checkUrl(urlStr: string): Promise<CheckResult | "TIMEOUT" | "ERROR"> {
  * Like Promise.allSettled but limited to `limit` concurrent promises.
  * Returns results in the same order as the inputs.
  */
-async function mapLimit<T, R>(
-  items: T[],
-  limit: number,
-  fn: (item: T) => Promise<R>,
-): Promise<R[]> {
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let index = 0;
 
@@ -211,8 +217,10 @@ function extractExternalUrls(html: string): string[] {
   const urls: string[] = [];
   const aRe = /<a\s+(?:[^>]*?\s)?href="(https?:\/\/[^"]*)"[^>]*>/gi;
   let m: RegExpExecArray | null;
-  while ((m = aRe.exec(html)) !== null) {
+  m = aRe.exec(html);
+  while (m !== null) {
     urls.push(m[1]);
+    m = aRe.exec(html);
   }
   return urls;
 }

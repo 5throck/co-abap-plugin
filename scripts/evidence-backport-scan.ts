@@ -2,7 +2,24 @@
 /**
  * evidence-backport-scan.ts — Evidence Backporting candidate scanner
  * (project-resync skill Step 2b).
- * @version 1.1.0
+ * @version 1.4.0
+ * v1.4.0 (2026-11-08, spec docs/designs/2026-11-08-gw-tenant-loop-and-hardening-design.md
+ *           §3.2, WP1): registered tenant-loop projects join the default scan
+ *           set — gated on scopes.nightlyFleet (+ status active), enumerated
+ *           EXCLUSIVELY through lib/fleet.ts listTenantLoopProjects() (never a
+ *           readdir, never a name prefix; the §3.2 consumers rule for the
+ *           review battery).
+ * v1.3.0 (2026-11-07, spec docs/designs/2026-11-07-fleet-membership-ssot-design.md
+ *           §5/§6.7, DEC-20261107-01): defaultProjects() derives the fleet
+ *           through lib/fleet.ts listFleetProjects() — Projects/co-* minus
+ *           the docs/fleet-membership.json exclusions (co-abap-plugin out,
+ *           A3; no learning rows are extracted from an excluded project).
+ *           Explicit --project naming an excluded member prints a one-line
+ *           WARN and proceeds read-only (§6.7).
+ *
+ * v1.2.0 (2026-10-13, T-20261013-011): F3 plane dual-currency M1 — the plane's
+ *           own evidence-ledger EV ids join the schema-basename targets, so genuine
+ *           decisions citing the ledger satisfy M1 (co-safety PROMOTABLE after seeding).
  *
  * v1.1.0 (2026-09-25, spec docs/designs/2026-09-25-verifier-platform-expansion-design.md
  *  site 14 / D14): the F1/M6 skill-dir literals adopt PLATFORM_SKILL_BASES;
@@ -47,8 +64,9 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { PLATFORM_SKILL_BASES } from "./lib/platforms.ts";
+import { exclusionNotice, listFleetProjects, listTenantLoopProjects } from "./lib/fleet.ts";
 
-const VERSION = "1.1.0";
+const VERSION = "1.4.0";
 
 type Form = "F1" | "F2" | "F3" | "F0" | "MIXED" | "none";
 
@@ -92,13 +110,16 @@ function parseArgs(): { projects: string[]; json: boolean; help: boolean } {
 }
 
 function defaultProjects(): string[] {
-  const out: string[] = [];
-  const dir = resolve("Projects");
-  if (!existsSync(dir)) return out;
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    if (e.isDirectory() && e.name.startsWith("co-")) out.push(join("Projects", e.name));
-  }
-  return out.sort();
+  // Fleet membership SSOT (design docs/designs/2026-11-07-fleet-membership-ssot-design.md
+  // §5, DEC-20261107-01): Projects/co-* minus the docs/fleet-membership.json
+  // exclusions, derived exclusively through lib/fleet.ts (the sole membership
+  // path — no co- prefix filter here).
+  const fleet = listFleetProjects();
+  // v1.4.0 (tenant-loop design §3.2): registered tenants (nightlyFleet+active,
+  // already filtered by the helper) join the review-battery default set through
+  // the ONE sanctioned enumeration path — never a readdir, never a name prefix.
+  const tenants = listTenantLoopProjects().map((t) => t.projectDir);
+  return [...fleet, ...tenants].sort();
 }
 
 function git(projectPath: string, args: string[]): string {
@@ -217,7 +238,10 @@ function detectF2(projectPath: string): FormSignal[] {
         (evidenceVarMigrations.length > 0
           ? `${evidenceVarMigrations.length} evidence-var migration(s) + ${killCriteriaFiles.length} _kill-criteria predicate(s)`
           : ""),
-      files: killCriteriaFiles.length > 0 ? killCriteriaFiles.map((f) => join(killCriteriaDir, f)) : evidenceVarMigrations.map((f) => join(migrationsDir, f)),
+      files:
+        killCriteriaFiles.length > 0
+          ? killCriteriaFiles.map((f) => join(killCriteriaDir, f))
+          : evidenceVarMigrations.map((f) => join(migrationsDir, f)),
     });
   }
   return signals;
@@ -248,7 +272,9 @@ function detectF3(projectPath: string, metaSchema: any | null): FormSignal[] {
   // base meta-model missing $id) didn't validate. Real record-level schemas may live
   // at *.json without the .schema. suffix (verified in co-safety).
   if (valid.length === 0) {
-    const fallbackFiles = walk(modelsDir).filter((f) => f.endsWith(".json") && !f.endsWith("README.md") && !schemaFiles.includes(f));
+    const fallbackFiles = walk(modelsDir).filter(
+      (f) => f.endsWith(".json") && !f.endsWith("README.md") && !schemaFiles.includes(f),
+    );
     const fallbackValid: string[] = [];
     for (const f of fallbackFiles) {
       const schema = readJson(f);
@@ -383,7 +409,7 @@ function computeSpan(
   projectPath: string,
   deltas: DeltaRecord[],
   nodeIds: string[],
-  planePaths: string[]
+  planePaths: string[],
 ): TimeSpanResult {
   const touching = deltasTouching(deltas, nodeIds);
   if (touching.length > 0) {
@@ -432,7 +458,10 @@ function testM1(projectPath: string, resolvesInPlane: (ref: string) => boolean):
     if (!m) continue;
     const raw = m[1].trim();
     if (raw.length === 0) continue; // empty evidence_refs excluded from denominator, not a failure
-    const refs = raw.split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
+    const refs = raw
+      .split(",")
+      .map((s) => s.trim().replace(/^["']|["']$/g, ""))
+      .filter(Boolean);
     if (refs.some((r) => resolvesInPlane(r))) {
       citing++;
       citingFiles.push(f);
@@ -478,7 +507,8 @@ function testM4(span: TimeSpanResult): MaturityResult {
     id: "M4",
     pass: true,
     unverifiedByDelta: true,
-    detail: "git-log fallback cannot distinguish a removed edge from a reformatted file; no fatal errors found in recent commits over plane paths, but this is UNVERIFIED-BY-DELTA",
+    detail:
+      "git-log fallback cannot distinguish a removed edge from a reformatted file; no fatal errors found in recent commits over plane paths, but this is UNVERIFIED-BY-DELTA",
   };
 }
 
@@ -497,12 +527,22 @@ function testM3(form: Form, projectPath: string, plane: string): MaturityResult 
   if (form === "F2") {
     const killDir = join(projectPath, "procedures", "_kill-criteria");
     const count = existsSync(killDir) ? readdirSync(killDir).filter((f) => f.endsWith(".json")).length : 0;
-    return { id: "M3", pass: true, detail: `${count} _kill-criteria predicate file(s) present; no reversal-ledger check implemented, reported informational` };
+    return {
+      id: "M3",
+      pass: true,
+      detail: `${count} _kill-criteria predicate file(s) present; no reversal-ledger check implemented, reported informational`,
+    };
   }
   if (form === "F3") {
     const migDir = join(projectPath, "evidence-models", "migrations");
     const hasReadme = existsSync(join(migDir, "README.md"));
-    return { id: "M3", pass: true, detail: hasReadme ? "evidence-models/migrations/README.md present" : "no migrations/ dir found (no supersession claims to check)" };
+    return {
+      id: "M3",
+      pass: true,
+      detail: hasReadme
+        ? "evidence-models/migrations/README.md present"
+        : "no migrations/ dir found (no supersession claims to check)",
+    };
   }
   return { id: "M3", pass: false, detail: "form F0/MIXED/none — cannot evaluate supersession discipline" };
 }
@@ -518,7 +558,10 @@ function testM5(projectPath: string, files: string[]): MaturityResult {
   return {
     id: "M5",
     pass: flagged.length === 0,
-    detail: flagged.length === 0 ? "no country-mark/client-identifier filenames detected (static scan only)" : `flagged filename(s): ${flagged.join(", ")}`,
+    detail:
+      flagged.length === 0
+        ? "no country-mark/client-identifier filenames detected (static scan only)"
+        : `flagged filename(s): ${flagged.join(", ")}`,
   };
 }
 
@@ -626,7 +669,24 @@ function resolvesRefInPlane(form: Form, ref: string, planeTargets: string[]): bo
  * identified as the plane's evidence (signal.files) — never recomputed independently,
  * so M1-M6 evaluate against the same files the form-detection verdict was based on.
  */
-function planeTargetsForForm(form: Form, projectPath: string, signalFiles: string[] | undefined): { targets: string[]; paths: string[]; nodeIds: string[] } {
+/** EV ids from the project's append-only evidence ledger, if it carries one —
+ * a schema-typed plane that also keeps a ledger has BOTH currencies, and
+ * decision records legitimately cite EV ids (T-20261013-011). */
+function ledgerEvidenceIds(projectPath: string): string[] {
+  const ledger = join(projectPath, "docs", "evidence", "ledger.md");
+  if (!existsSync(ledger)) return [];
+  const ids: string[] = [];
+  for (const m of readFileSync(ledger, "utf-8").matchAll(/EV-\d{8}-\d{2}/g)) {
+    if (!ids.includes(m[0])) ids.push(m[0]);
+  }
+  return ids;
+}
+
+function planeTargetsForForm(
+  form: Form,
+  projectPath: string,
+  signalFiles: string[] | undefined,
+): { targets: string[]; paths: string[]; nodeIds: string[] } {
   const paths = signalFiles ?? [];
   if (form === "F1") {
     return { targets: ["ledger", "evidence-ledger"], paths, nodeIds: ["evidence-ledger"] };
@@ -635,13 +695,23 @@ function planeTargetsForForm(form: Form, projectPath: string, signalFiles: strin
     return { targets: ["evidence_var", "_kill-criteria"], paths, nodeIds: ["evidence_var", "kill-criteria"] };
   }
   if (form === "F3") {
-    const targets = paths.map((f) => (f.split(/[\\/]/).pop() ?? f));
+    const targets = paths.map((f) => f.split(/[\\/]/).pop() ?? f);
+    // Dual-currency resolution: EV ledger ids join the schema-file basenames so
+    // decision records citing the plane's own ledger satisfy M1 (T-20261013-011).
+    for (const id of ledgerEvidenceIds(projectPath)) {
+      if (!targets.includes(id)) targets.push(id);
+    }
     return { targets, paths, nodeIds: targets };
   }
   return { targets: [], paths: [], nodeIds: [] };
 }
 
-function evaluatePlane(projectPath: string, signal: FormSignal, allSignals: FormSignal[], deltas: DeltaRecord[]): PlaneResult {
+function evaluatePlane(
+  projectPath: string,
+  signal: FormSignal,
+  allSignals: FormSignal[],
+  deltas: DeltaRecord[],
+): PlaneResult {
   const forms = allSignals.map((s) => s.form);
   const isMixed = new Set(forms).size > 1;
   const form: Form = isMixed ? "MIXED" : signal.form;
@@ -654,7 +724,12 @@ function evaluatePlane(projectPath: string, signal: FormSignal, allSignals: Form
       form,
       maturity: [],
       verdict: "NEEDS_TRIAGE",
-      notes: [...notes, form === "MIXED" ? `mixed forms detected: ${forms.join(", ")} — human triage, half-finished migration risk` : "routes to human triage per design §4.2"],
+      notes: [
+        ...notes,
+        form === "MIXED"
+          ? `mixed forms detected: ${forms.join(", ")} — human triage, half-finished migration risk`
+          : "routes to human triage per design §4.2",
+      ],
     };
   }
 
@@ -738,7 +813,7 @@ function markdownReport(reports: ProjectReport[]): string {
         return (m.pass ? "PASS" : "FAIL") + (m.unverifiedByDelta ? "*" : "");
       };
       lines.push(
-        `| ${plane.plane} | ${plane.forms.join(",")} | ${get("M1")} | ${get("M2")} | ${get("M3")} | ${get("M4")} | ${get("M5")} | ${get("M6a")} | ${get("M6b")} | **${plane.verdict}** |`
+        `| ${plane.plane} | ${plane.forms.join(",")} | ${get("M1")} | ${get("M2")} | ${get("M3")} | ${get("M4")} | ${get("M5")} | ${get("M6a")} | ${get("M6b")} | **${plane.verdict}** |`,
       );
     }
     lines.push("");
@@ -769,6 +844,11 @@ Default projects: all Projects/co-*. Read-only — never modifies templates/ or 
     process.exit(0);
   }
   const targets = projects.length > 0 ? projects : defaultProjects();
+  // §6.7: an operator-named excluded member still gets full read-only results — with a one-line notice.
+  for (const p of projects) {
+    const notice = exclusionNotice(p);
+    if (notice) console.warn(`⚠️  evidence-backport-scan: ${notice}`);
+  }
   if (targets.length === 0) {
     console.error("evidence-backport-scan: no Projects/co-* directories found and no --project given.");
     process.exit(1);

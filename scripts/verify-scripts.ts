@@ -1,7 +1,56 @@
 #!/usr/bin/env bun
 /**
  * verify-scripts.ts — Script Lifecycle Registry Verifier
- * @version 1.10.0
+ * @version 1.16.0
+ *         v1.16.0 (2026-11-27, U-20261127-005 — port of co-newbiz v1.15.0 Check 5c,
+ *         review F-23 / DEC-20261122-02): new Check 5c `removal-date-overload` —
+ *         the SCRIPTS.md removal-date column is a typed cell (`—` or YYYY-MM-DD,
+ *         the registry-header contract comment); a non-deprecated row carrying
+ *         prose/flags there overloads the column and defeats any future automated
+ *         deprecation sweep keyed on it (Checks 4/5 only govern deprecated rows).
+ *         WARN, not ERROR — prose pollution, not a lifecycle violation. Exported
+ *         pure findOverloadedRemovalDates (+ RegistryEntry export, REMOVAL_DATE_RE)
+ *         for tests/unit/verify-scripts-removal-date.test.ts (5 cases incl. the
+ *         deprecated-exempt). L0 registry cleanup in the same landing: the rows
+ *         cited by the triage (helpers/adoption-provenance.ts, lib/git-status.ts)
+ *         plus the rows this batch bumps (hooks/pre-push.ts, validate-md-language.ts,
+ *         verify-scripts.ts) move their cell-5 prose out — the version history lives
+ *         in each script's file header; remaining legacy prose cells WARN until the
+ *         wholesale registry-cleanup wave.
+ *         v1.15.0 (2026-11-13, U-20261112-014): new Check 10 `workflow-script-ref` —
+ *         every `bun scripts/<name>.ts` reference in .github/workflows/*.yml|*.yaml
+ *         must resolve to an existing file under scripts/ (the 2026-11-08 co-abap
+ *         prune-recurrence class: upgrade deleted scripts/validate-abap-platform-parity.ts
+ *         while ci.yml still invoked it, and no gate scanned workflow files). Error-level,
+ *         mirroring the ghost-entry convention. Pure scanner
+ *         findDanglingWorkflowScriptRefs exported for unit tests.
+ *         v1.14.0 (2026-11-06, DEC-20261106-03): Ghost-entry check skips L0+L2 rows whose
+ *         script exists under templates/co-X/scripts/ (variant-scoped, co-abap registry rows).
+ *         v1.13.0 (2026-10-27, U-20261026-010): --check-drift equal-version divergence
+ *         blocks only in mirror contexts (L0/L1). In L2/L3 (variant templates and
+ *         Projects/*) it prints a WARNING with the upgrade-project remedy and exits 0,
+ *         because the L1 side there is the upstream delivery source, not a mirror.
+ *         equalVersionDivergenceBlocks exported for unit tests.
+ *
+ *         v1.12.0 (2026-10-05, T-20261004-022): equal-version L0/L1 content gate —
+ *         detectDrift now canonicalizes the L0 side with the SAME sanctioned
+ *         scrub the propagator applies (scripts/lib/constitution-scrub.ts:
+ *         comments scrubbed context.md→context.md, functional string
+ *         literals preserved) and compares against the RAW L1 bytes. A pair
+ *         whose @version headers MATCH but whose canonical bytes diverge is an
+ *         ERROR (verify) and exits 1 (--check-drift, dev-sync Step 3.7) — the
+ *         previous blanket replace on BOTH sides was blind to it (it scrubbed
+ *         the L0 functional literals too, hiding the audit.ts/dev-sync.ts
+ *         mixed-marker keying). Version-skew drift stays warn-only (publish
+ *         pending). classifyL0L1Pair exported for unit tests. v1.11.1: the
+ *         divergent-row check is L0-only — scaffolded projects inherit
+ *         SCRIPTS.md with historical doc-tail fragments by design.
+ *
+ *         v1.11.0 (2026-10-04, T-20261004-012): findDivergentDuplicateRows — registry-style rows
+ *         appearing OUTSIDE the ## Registry span (doc-tail fragments) must agree with the
+ *         authoritative version; a script name with >1 distinct version cell is an ERROR.
+ *         Exported for tests. v1.11.1: the check is L0-only — scaffolded projects
+ *         inherit SCRIPTS.md with historical doc-tail fragments by design.
  *
  * v1.10.0: ERROR on SCRIPTS.md registry rows with column count ≠ 8. Exported REGISTRY_COLUMN_COUNT and findMalformedRegistryRows for test coverage.
  * v1.8.0 (2026-09-23, adopt-project engine prerequisites): walkScripts() skips
@@ -38,7 +87,7 @@
  *   bun scripts/verify-scripts.ts --verify       # CI / pre-commit: fail on drift; reads scripts/SCRIPTS.md
  *   bun scripts/verify-scripts.ts --generate    # Generate Registry draft from filesystem
  *   bun scripts/verify-scripts.ts --report      # Human-readable status report
- *   bun scripts/verify-scripts.ts --check-drift # Detect scripts in package.json missing from scripts/ directory
+ *   bun scripts/verify-scripts.ts --check-drift # L0/L1 drift report; exits 1 on equal-version content divergence in L0/L1 (T-20261004-022); warn-only in L2/L3 (U-20261026-010)
  *
  * Exit codes:
  *   0 = all checks passed
@@ -51,9 +100,11 @@
  *   hand-writes the row. Descriptions are left as placeholders to fill in.
  */
 
-import * as fs from "fs";
-import { readFileSync, readdirSync, existsSync, writeFileSync } from "fs";
-import { join, dirname, relative } from "path";
+import * as fs from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync, existsSync, writeFileSync } from "node:fs";
+import { join, dirname, relative } from "node:path";
+import { scrubConstitutionRefs } from "./lib/constitution-scrub.ts";
 
 // ── --fix helpers (ADR-0081 / T-20260919-002; pure, unit-tested) ────────────
 
@@ -73,13 +124,19 @@ export function buildFixRow(script: string, version: string, source: string, lay
  * Returns null when the Registry table cannot be located (leave the file
  * untouched and let the regular error message guide the operator).
  */
-export function insertRowsIntoRegistry(content: string, rows: string[]): { content: string; insertedAt: number } | null {
+export function insertRowsIntoRegistry(
+  content: string,
+  rows: string[],
+): { content: string; insertedAt: number } | null {
   const lines = content.split("\n");
   let inRegistry = false;
   let lastRowIndex = -1;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (line.startsWith("## Registry")) { inRegistry = true; continue; }
+    if (line.startsWith("## Registry")) {
+      inRegistry = true;
+      continue;
+    }
     if (inRegistry && line.startsWith("## ")) break;
     if (!inRegistry) continue;
     const t = line.trim();
@@ -141,9 +198,9 @@ function findTrueWorkspaceRoot(startDir: string): string | null {
 const scriptDir = import.meta.dir;
 const workspaceRoot = findWorkspaceRoot(scriptDir);
 const trueWorkspaceRoot = findTrueWorkspaceRoot(scriptDir);
-const scriptsDir = join(workspaceRoot, "scripts");        // L0 SSOT (or nearest context root)
+const scriptsDir = join(workspaceRoot, "scripts"); // L0 SSOT (or nearest context root)
 const l1TemplateDir = trueWorkspaceRoot
-  ? join(trueWorkspaceRoot, "templates", "common", "scripts")  // L1 snapshot, always resolved from the true root
+  ? join(trueWorkspaceRoot, "templates", "common", "scripts") // L1 snapshot, always resolved from the true root
   : join(workspaceRoot, "templates", "common", "scripts");
 const scriptsMdPath = join(scriptsDir, SCRIPTS_MD_FILENAME);
 
@@ -166,7 +223,16 @@ const scriptsMdPath = join(scriptsDir, SCRIPTS_MD_FILENAME);
 // from an L3 Phase-A draft (create-l3-scaffold.ts writes variant.json into Projects/*/
 // too), so an unreachable-root context with variant.json is assumed L3 (the far more
 // common real-world case: a relocated project, not a relocated template).
-type ContextLayer = "L0" | "L1" | "L2" | "L3";
+export type ContextLayer = "L0" | "L1" | "L2" | "L3";
+
+/**
+ * U-20261026-010: equal-version L0/L1 divergence is a mirror violation only in
+ * the mirror contexts. In L2/L3 the L1 side is the upstream delivery source, so
+ * divergence is reconciled by upgrade-project and must not block the sync.
+ */
+export function equalVersionDivergenceBlocks(layer: ContextLayer): boolean {
+  return layer === "L0" || layer === "L1";
+}
 
 function detectContextLayer(): ContextLayer {
   if (trueWorkspaceRoot) {
@@ -185,7 +251,7 @@ const contextLayer = detectContextLayer();
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-interface RegistryEntry {
+export interface RegistryEntry {
   script: string;
   source: string;
   version: string;
@@ -193,7 +259,34 @@ interface RegistryEntry {
   removalDate: string; // "—" or "YYYY-MM-DD"
   securityAdvisory: string; // "—" or "CVE-XXXX"
   layer: "common" | "L0-only" | "L1-only" | "L0+L1" | "L0+L1+L2" | string;
-  pair: string;  // "—" or "<script-name>" (.sh declares its .ps1 pair)
+  pair: string; // "—" or "<script-name>" (.sh declares its .ps1 pair)
+}
+
+// ── Removal-date column type (Check 5c) ─────────────────────────────────────
+
+const REMOVAL_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Check 5c (v1.16.0, U-20261127-005 — port of co-newbiz F-23 / DEC-20261122-02):
+ * the removal-date column is a typed cell — `—` or a YYYY-MM-DD date. A
+ * non-deprecated row carrying flags or prose there (usage-flag lists like
+ * `--date`, `--json`, or changelog fragments) overloads the column and makes
+ * the drift invisible: nothing else validates the cell. WARN (not ERROR) per
+ * the finding — the rows are prose pollution, not lifecycle violations; the
+ * registry cleanup moves the prose to the Guide section. Exported pure for
+ * the synthetic fixture test.
+ */
+export function findOverloadedRemovalDates(entries: RegistryEntry[]): string[] {
+  const warnings: string[] = [];
+  for (const entry of entries) {
+    if (entry.status === "deprecated") continue; // deprecated rows have their own date semantics (Check 4/5)
+    if (entry.removalDate === "—" || entry.removalDate === "") continue;
+    if (REMOVAL_DATE_RE.test(entry.removalDate)) continue;
+    warnings.push(
+      `⚠️  REMOVAL-DATE OVERLOAD: \`${entry.script}\` carries non-date content in the removal-date column ("${entry.removalDate}") — the cell is \`—\` or YYYY-MM-DD only; move prose/flags to the Guide section`,
+    );
+  }
+  return warnings;
 }
 
 // ── Registry Parser ──────────────────────────────────────────────────────────
@@ -206,18 +299,47 @@ export function findMalformedRegistryRows(content: string): { script: string; co
   let inRegistry = false;
   let headerParsed = false;
   for (const line of content.split("\n")) {
-    if (line.startsWith("## Registry")) { inRegistry = true; headerParsed = false; continue; }
+    if (line.startsWith("## Registry")) {
+      inRegistry = true;
+      headerParsed = false;
+      continue;
+    }
     if (inRegistry && line.startsWith("## ")) break;
     if (!inRegistry) continue;
     const trimmed = line.trim();
     if (!trimmed.startsWith("|") || trimmed.startsWith("|-")) continue;
-    const cols = trimmed.split("|").slice(1, -1).map((c) => c.trim());
-    if (!headerParsed) { headerParsed = true; continue; }
+    const cols = trimmed
+      .split("|")
+      .slice(1, -1)
+      .map((c) => c.trim());
+    if (!headerParsed) {
+      headerParsed = true;
+      continue;
+    }
     if (cols.length !== REGISTRY_COLUMN_COUNT) {
       bad.push({ script: (cols[0] ?? "").replace(/`/g, ""), columns: cols.length });
     }
   }
   return bad;
+}
+
+/** T-20261004-012: doc-tail fragments repeat registry-style rows outside the
+ * authoritative ## Registry span; when their version cell drifts (historically:
+ * ticket.ts 1.3.0 fragment vs 1.9.1 primary) the file self-contradicts. Any
+ * script name with >1 distinct version anywhere in the file is reported. */
+export function findDivergentDuplicateRows(content: string): { script: string; versions: string[] }[] {
+  const versions = new Map<string, Set<string>>();
+  for (const line of content.split("\n")) {
+    const m = /^\|\s*`([^`]+)`\s*\|\s*L\d[^|]*\|\s*(\d+\.\d+\.\d+)\s*\|/.exec(line);
+    if (m) {
+      const set = versions.get(m[1]) ?? new Set<string>();
+      set.add(m[2]);
+      versions.set(m[1], set);
+    }
+  }
+  return [...versions.entries()]
+    .filter(([, set]) => set.size > 1)
+    .map(([script, set]) => ({ script, versions: [...set].sort() }));
 }
 
 function parseRegistry(content: string): RegistryEntry[] {
@@ -314,6 +436,22 @@ function getActualScripts(): string[] {
 
 const L0_ONLY_LAYERS = new Set(["L0", "L0-only"]);
 
+/**
+ * DEC-20261106-03: an `L0+L2` registry row names a variant-scoped script that
+ * lives in templates/co-*\/scripts/ (no scripts/ copy). It is not a ghost when
+ * that variant copy exists on disk.
+ */
+function variantScriptDirs(): string[] {
+  const tplDir = join(process.cwd(), "templates");
+  if (!existsSync(tplDir)) return [];
+  return readdirSync(tplDir)
+    .filter((d) => d.startsWith("co-"))
+    .map((d) => join(tplDir, d, "scripts"));
+}
+function variantScopedScriptExists(script: string): boolean {
+  return variantScriptDirs().some((d) => existsSync(join(d, script)));
+}
+
 function isLayerRelevant(entry: RegistryEntry): boolean {
   if (contextLayer === "L0") return true;
   // In L1/L2/L3, skip entries whose layer marks them as workspace-only
@@ -322,21 +460,104 @@ function isLayerRelevant(entry: RegistryEntry): boolean {
 
 // ── Drift Detection ──────────────────────────────────────────────────────────
 
-interface DriftResult {
-  script: string;
-  l0Lines: number;
-  l1Lines: number;
+/**
+ * L0/L1 pair classification (T-20261004-022).
+ * - "in-sync": canonical(L0) === L1 byte-for-byte (any version combination —
+ *   a version-only bump with identical canonical bytes needs no content gate).
+ * - "equal-version-divergence": @version headers MATCH but canonical(L0) !== L1
+ *   — both copies claim the same content version yet the bytes differ. This is
+ *   the mixed-marker corruption class (e.g. a functional existsSync literal
+ *   scrubbed in one copy only) and it FAILS the gate.
+ * - "pending-publish": version-skew with content difference — the ordinary
+ *   pre-propagation state; warn-only.
+ */
+export type DriftClassification = "in-sync" | "pending-publish" | "equal-version-divergence";
+
+export interface L0L1Classification {
+  classification: DriftClassification;
+  l0Version: string;
+  l1Version: string;
 }
 
-function detectDrift(registry: RegistryEntry[]): { drifted: DriftResult[]; clean: string[] } {
-  const drifted: DriftResult[] = [];
+/**
+ * Canonicalize the L0 copy exactly the way the propagator does (comments
+ * scrubbed, functional string literals preserved) and classify the pair.
+ * NOTE: a naive blanket context.md→context.md replace on BOTH sides would
+ * normalize away the literal-class divergence this gate exists to catch — the
+ * canonicalization must be applied to the L0 side only, with the same
+ * implementation the publisher uses.
+ */
+export function classifyL0L1Pair(
+  l0Content: string,
+  l1Content: string,
+  l0Path: string,
+  l1Path: string,
+): L0L1Classification {
+  const l0Version = extractHeaderVersion(l0Content);
+  const l1Version = extractHeaderVersion(l1Content);
+  const canonicalL0 = scrubConstitutionRefs(l0Content, l0Path, l1Path);
+  if (canonicalL0 === l1Content) {
+    return { classification: "in-sync", l0Version, l1Version };
+  }
+  return {
+    classification: l0Version === l1Version ? "equal-version-divergence" : "pending-publish",
+    l0Version,
+    l1Version,
+  };
+}
+
+/** Short sha256 prefix for compact drift reports. */
+export function shortContentHash(content: string): string {
+  return createHash("sha256").update(content).digest("hex").slice(0, 12);
+}
+
+// ── CI workflow reference scanner (U-20261112-014; pure, unit-tested) ────────
+
+/**
+ * Every `bun scripts/<name>.ts` reference inside the given workflow files.
+ * v1.15.0 (U-20261112-014): the prune-recurrence class — an upgrade deletes a
+ * script while .github/workflows/ci.yml still invokes it — silently broke CI
+ * because no gate scanned workflow files (T-20261108-008). Pure: callers feed
+ * the workflow contents and do the existence check themselves.
+ */
+export function findDanglingWorkflowScriptRefs(
+  workflows: Array<{ name: string; content: string }>,
+): Array<{ workflow: string; script: string }> {
+  const refs: Array<{ workflow: string; script: string }> = [];
+  for (const wf of workflows) {
+    const re = /\bbun\s+(scripts\/[A-Za-z0-9/_.-]+\.ts)\b/g;
+    let m: RegExpExecArray | null = re.exec(wf.content);
+    while (m !== null) {
+      const script = m[1];
+      if (!refs.some((r) => r.workflow === wf.name && r.script === script)) {
+        refs.push({ workflow: wf.name, script });
+      }
+      m = re.exec(wf.content);
+    }
+  }
+  return refs;
+}
+
+interface DriftPair {
+  script: string;
+  classification: DriftClassification;
+  l0Version: string;
+  l1Version: string;
+  l0Lines: number;
+  l1Lines: number;
+  l0Hash: string;
+  l1Hash: string;
+}
+
+function detectDrift(registry: RegistryEntry[]): { drifted: DriftPair[]; clean: string[] } {
+  const drifted: DriftPair[] = [];
   const clean: string[] = [];
 
   for (const entry of registry) {
     if (entry.source !== "L0") continue;
 
-    const l0Path = join(scriptsDir, entry.script);       // workspace L0
-    const l1Path = join(l1TemplateDir, entry.script);    // template L1
+    const l0Path = join(scriptsDir, entry.script); // workspace L0
+    const l1Path = join(l1TemplateDir, entry.script); // template L1
 
     if (!existsSync(l0Path) || !existsSync(l1Path)) continue;
 
@@ -349,20 +570,20 @@ function detectDrift(registry: RegistryEntry[]): { drifted: DriftResult[]; clean
       continue;
     }
 
-    // context.md references are intentionally scrubbed in L1 (templates/common/).
-    // Normalize BOTH sides: the L1 scrub may or may not have replaced
-    // context.md (scrub misses are the L0-leakage audit check's job, not drift's).
-    const l0Normalized = l0Content.replace(/CONSTITUTION\.md/g, 'context.md');
-    const l1Normalized = l1Content.replace(/CONSTITUTION\.md/g, 'context.md');
-
-    if (l0Normalized !== l1Normalized) {
+    const cls = classifyL0L1Pair(l0Content, l1Content, l0Path, l1Path);
+    if (cls.classification === "in-sync") {
+      clean.push(entry.script);
+    } else {
       drifted.push({
         script: entry.script,
+        classification: cls.classification,
+        l0Version: cls.l0Version,
+        l1Version: cls.l1Version,
         l0Lines: l0Content.split("\n").length,
         l1Lines: l1Content.split("\n").length,
+        l0Hash: shortContentHash(l0Content),
+        l1Hash: shortContentHash(l1Content),
       });
-    } else {
-      clean.push(entry.script);
     }
   }
 
@@ -381,16 +602,45 @@ function checkDriftReport(): void {
 
   console.log("\n=== L0/L1 Drift Report (L0=workspace scripts/, L1=templates/common/scripts/) ===\n");
 
-  if (drifted.length === 0) {
+  const equalVersion = drifted.filter((d) => d.classification === "equal-version-divergence");
+  const pending = drifted.filter((d) => d.classification === "pending-publish");
+
+  const blocking = equalVersion.length > 0 && equalVersionDivergenceBlocks(contextLayer);
+
+  if (equalVersion.length === 0 && pending.length === 0) {
     console.log(`✅ No unintentional drift detected (${clean.length} L0/L1 pairs in sync)`);
   } else {
-    console.log(`⚠️  Unintentional drift (${drifted.length} script(s)):`);
-    for (const d of drifted) {
-      const diff = d.l1Lines - d.l0Lines;
-      const sign = diff >= 0 ? "+" : "";
-      console.log(`   ${d.script}  L0: ${d.l0Lines} lines  L1: ${d.l1Lines} lines  (${sign}${diff})`);
+    if (equalVersion.length > 0) {
+      const label = blocking
+        ? "❌ Equal-version content divergence"
+        : "⚠️  Equal-version content divergence (warning, non-blocking in this context)";
+      console.log(`${label} (${equalVersion.length} script(s)) — ${blocking ? "BLOCKING" : "WARNING"}:`);
+      for (const d of equalVersion) {
+        console.log(
+          `   ${d.script}  @${d.l0Version}  L0 ${d.l0Hash} (${d.l0Lines} lines)  vs  L1 ${d.l1Hash} (${d.l1Lines} lines)`,
+        );
+      }
+      if (blocking) {
+        console.log("\n   Same-@version copies must be byte-identical modulo the sanctioned");
+        console.log("   CONSTITUTION.md→context.md comment scrub (scripts/lib/constitution-scrub.ts).");
+        console.log("   Fix: correct the diverged copy or re-publish: bun run propagate:apply\n");
+      } else {
+        console.log(
+          "\n   Run upgrade-project to reconcile with the workspace template (project-vs-upstream divergence is not a mirror violation).\n",
+        );
+      }
     }
-    console.log("\n   Fix: edit L0 (workspace scripts/) then run bun run propagate:apply to push to L1.\n");
+    if (pending.length > 0) {
+      console.log(`⚠️  Unintentional drift — publish pending (${pending.length} script(s)):`);
+      for (const d of pending) {
+        const diff = d.l1Lines - d.l0Lines;
+        const sign = diff >= 0 ? "+" : "";
+        console.log(
+          `   ${d.script}  L0 @${d.l0Version}: ${d.l0Lines} lines  L1 @${d.l1Version}: ${d.l1Lines} lines  (${sign}${diff})`,
+        );
+      }
+      console.log("\n   Fix: edit L0 (workspace scripts/) then run bun run propagate:apply to push to L1.\n");
+    }
   }
 
   if (clean.length > 0) {
@@ -399,9 +649,14 @@ function checkDriftReport(): void {
   }
 
   console.log();
-  process.exit(0); // drift is warn-only
-}
 
+  // T-20261004-022: equal-version content divergence is a real corruption of
+  // the mirror, not a pending publish — it exits 1 in L0/L1 so dev-sync Step 3.7
+  // and CI block on it. In L2/L3 it is warn-only (U-20261026-010). Version-skew
+  // drift stays warn-only (exit 0).
+  if (blocking) process.exit(1);
+  process.exit(0);
+}
 
 // ── Verify Mode ──────────────────────────────────────────────────────────────
 
@@ -412,9 +667,7 @@ function verify(): boolean {
 
   if (!existsSync(scriptsMdPath)) {
     console.error(`❌ SCRIPTS.md not found at: ${scriptsMdPath}`);
-    console.error(
-      "   Run: bun scripts/verify-scripts.ts --generate  to create a draft"
-    );
+    console.error("   Run: bun scripts/verify-scripts.ts --generate  to create a draft");
     return false;
   }
 
@@ -424,17 +677,27 @@ function verify(): boolean {
 
   for (const row of findMalformedRegistryRows(content)) {
     errors.push(
-      `Malformed registry row: \`${row.script}\` has ${row.columns} columns, expected ${REGISTRY_COLUMN_COUNT} (script|source|version|status|removal-date|security-advisory|layer|pair)`
+      `Malformed registry row: \`${row.script}\` has ${row.columns} columns, expected ${REGISTRY_COLUMN_COUNT} (script|source|version|status|removal-date|security-advisory|layer|pair)`,
     );
+  }
+
+  // L0-only: scaffolded projects inherit SCRIPTS.md with historical doc-tail
+  // fragments by design (the registry span is what projects verify against).
+  if (contextLayer === "L0") {
+    for (const dup of findDivergentDuplicateRows(content)) {
+      errors.push(
+        `Divergent duplicate registry rows: \`${dup.script}\` appears with versions ${dup.versions.join(" vs ")} — doc-tail fragments must match the authoritative ## Registry row`,
+      );
+    }
   }
 
   const registeredNames = new Set(registry.map((e) => e.script));
   const actualNames = new Set(actualScripts);
 
   // Check 0: Architecture compliance (.sh/.ps1 pairs and .ts orchestration)
-  const shScripts = actualScripts.filter(s => s.endsWith('.sh')).map(s => s.replace('.sh', ''));
-  const ps1Scripts = actualScripts.filter(s => s.endsWith('.ps1')).map(s => s.replace('.ps1', ''));
-  const tsBaseNames = new Set(actualScripts.filter(s => s.endsWith('.ts')).map(s => s.replace('.ts', '')));
+  const shScripts = actualScripts.filter((s) => s.endsWith(".sh")).map((s) => s.replace(".sh", ""));
+  const ps1Scripts = actualScripts.filter((s) => s.endsWith(".ps1")).map((s) => s.replace(".ps1", ""));
+  const tsBaseNames = new Set(actualScripts.filter((s) => s.endsWith(".ts")).map((s) => s.replace(".ts", "")));
 
   for (const name of shScripts) {
     if (!ps1Scripts.includes(name)) {
@@ -447,19 +710,23 @@ function verify(): boolean {
     }
   }
   for (const script of actualScripts) {
-    const baseName = script.replace(/\.(sh|ps1)$/, '');
-    const isOrchestrationKeyword = script.includes('lifecycle') || script.includes('verify') || script.includes('validate') || script.includes('agent-') || script.includes('dispatch');
-    const isTsWrapper = !script.endsWith('.ts') && tsBaseNames.has(baseName);
-    if (isOrchestrationKeyword && !script.endsWith('.ts') && !script.endsWith('.md') && !isTsWrapper) {
+    const baseName = script.replace(/\.(sh|ps1)$/, "");
+    const isOrchestrationKeyword =
+      script.includes("lifecycle") ||
+      script.includes("verify") ||
+      script.includes("validate") ||
+      script.includes("agent-") ||
+      script.includes("dispatch");
+    const isTsWrapper = !script.endsWith(".ts") && tsBaseNames.has(baseName);
+    if (isOrchestrationKeyword && !script.endsWith(".ts") && !script.endsWith(".md") && !isTsWrapper) {
       errors.push(`Architecture violation: Orchestration script \`${script}\` must use Bun (.ts)`);
     }
   }
 
   // Check 1: Scripts on disk but not in registry
   // In L1/L2/L3, build a set of relevant (non-L0-only) registered names only
-  const relevantRegisteredNames = contextLayer === "L0"
-    ? registeredNames
-    : new Set(registry.filter(isLayerRelevant).map((e) => e.script));
+  const relevantRegisteredNames =
+    contextLayer === "L0" ? registeredNames : new Set(registry.filter(isLayerRelevant).map((e) => e.script));
   for (const script of actualScripts) {
     if (!relevantRegisteredNames.has(script)) {
       errors.push(`Unregistered script: \`${script}\` — add to SCRIPTS.md Registry`);
@@ -470,21 +737,29 @@ function verify(): boolean {
   // In L0, check all entries. In L1/L2/L3, skip L0-only entries (intentionally absent).
   for (const entry of registry) {
     if (!isLayerRelevant(entry)) continue;
+    if (entry.layer === "L0+L2" && variantScopedScriptExists(entry.script)) continue;
     if (!existsSync(join(scriptsDir, entry.script))) {
-      errors.push(
-        `Ghost entry: \`${entry.script}\` in Registry but not on disk — remove from SCRIPTS.md`
-      );
+      errors.push(`Ghost entry: \`${entry.script}\` in Registry but not on disk — remove from SCRIPTS.md`);
     }
   }
 
-  // Check 6a: L0/L1 drift (warning only — mark 'intentional' in SCRIPTS.md to suppress)
-  // In L2/L3, skip entirely — templates/common/scripts/ is not comparable from a variant template or project.
+  // Check 6a: L0/L1 drift (T-20261004-022). Version-skew drift is warning-only
+  // (publish pending). Equal-version content divergence is an ERROR: both
+  // copies claim the same @version yet the canonical bytes differ — the
+  // mixed-marker corruption class. In L2/L3, skip entirely —
+  // templates/common/scripts/ is not comparable from a variant template or project.
   if (contextLayer === "L0" || contextLayer === "L1") {
     const { drifted } = detectDrift(registry);
     for (const d of drifted) {
-      warnings.push(
-        `L0/L1 drift: \`${d.script}\` — L0 ${d.l0Lines} lines, L1 ${d.l1Lines} lines.`
-      );
+      if (d.classification === "equal-version-divergence") {
+        errors.push(
+          `Equal-version L0/L1 content divergence: \`${d.script}\` @${d.l0Version} — L0 ${d.l0Hash} (${d.l0Lines} lines) vs L1 ${d.l1Hash} (${d.l1Lines} lines). Same-@version copies must be byte-identical modulo the sanctioned CONSTITUTION.md→context.md comment scrub (scripts/lib/constitution-scrub.ts); fix the diverged copy or re-publish with propagate-to-templates`,
+        );
+      } else {
+        warnings.push(
+          `L0/L1 drift (publish pending): \`${d.script}\` — L0 @${d.l0Version} (${d.l0Lines} lines), L1 @${d.l1Version} (${d.l1Lines} lines).`,
+        );
+      }
     }
   }
 
@@ -493,7 +768,7 @@ function verify(): boolean {
   for (const entry of registry) {
     if (entry.securityAdvisory !== "—" && entry.securityAdvisory !== "") {
       errors.push(
-        `🔒 SECURITY ADVISORY on \`${entry.script}\`: ${entry.securityAdvisory} — update or remove this script immediately`
+        `🔒 SECURITY ADVISORY on \`${entry.script}\`: ${entry.securityAdvisory} — update or remove this script immediately`,
       );
     }
   }
@@ -503,25 +778,20 @@ function verify(): boolean {
     if (entry.status === "deprecated" && entry.removalDate !== "—" && entry.removalDate !== "") {
       if (entry.removalDate <= today) {
         errors.push(
-          `⏰ EXPIRED: \`${entry.script}\` removal-date ${entry.removalDate} has passed — delete this script and remove from Registry`
+          `⏰ EXPIRED: \`${entry.script}\` removal-date ${entry.removalDate} has passed — delete this script and remove from Registry`,
         );
       } else {
         // Upcoming removal — warn only
-        const daysLeft = Math.ceil(
-          (new Date(entry.removalDate).getTime() - new Date(today).getTime()) /
-            86400000
-        );
+        const daysLeft = Math.ceil((new Date(entry.removalDate).getTime() - new Date(today).getTime()) / 86400000);
         warnings.push(
-          `⚠️  DEPRECATED: \`${entry.script}\` — scheduled removal on ${entry.removalDate} (${daysLeft} days remaining)`
+          `⚠️  DEPRECATED: \`${entry.script}\` — scheduled removal on ${entry.removalDate} (${daysLeft} days remaining)`,
         );
       }
     }
 
     // Check 5: deprecated without removal-date
     if (entry.status === "deprecated" && (entry.removalDate === "—" || entry.removalDate === "")) {
-      errors.push(
-        `Missing removal-date for deprecated script: \`${entry.script}\` — add YYYY-MM-DD (min 90 days)`
-      );
+      errors.push(`Missing removal-date for deprecated script: \`${entry.script}\` — add YYYY-MM-DD (min 90 days)`);
     }
 
     // Check 5b: deprecated .sh/.ps1 with pair field should be thin wrappers (≤8 lines)
@@ -534,25 +804,27 @@ function verify(): boolean {
       const scriptPath = join(scriptsDir, entry.script);
       if (existsSync(scriptPath)) {
         const scriptContent = readFileSync(scriptPath, "utf-8");
-        const lineCount = scriptContent.split("\n").filter(l => l.trim()).length;
+        const lineCount = scriptContent.split("\n").filter((l) => l.trim()).length;
         if (lineCount > 8) {
           warnings.push(
-            `⚠️  FAT DEPRECATED WRAPPER: \`${entry.script}\` has ${lineCount} non-empty lines — deprecated scripts with a TS pair should be thin wrappers (≤8 lines). Convert to: exec bun $SCRIPT_DIR/${entry.pair.replace('.ps1', '.ts').replace('.sh', '.ts')} "$@"`
+            `⚠️  FAT DEPRECATED WRAPPER: \`${entry.script}\` has ${lineCount} non-empty lines — deprecated scripts with a TS pair should be thin wrappers (≤8 lines). Convert to: exec bun $SCRIPT_DIR/${entry.pair.replace(".ps1", ".ts").replace(".sh", ".ts")} "$@"`,
           );
         }
       }
     }
   }
 
+  // Check 5c (v1.16.0, U-20261127-005): non-deprecated rows must keep the
+  // removal-date column typed (`—` or YYYY-MM-DD) — flags/prose there WARN.
+  for (const w of findOverloadedRemovalDates(registry)) warnings.push(w);
+
   // Check 6: pair field horizontal sync — .sh declares pair, verify version match
-  const byScript = new Map(registry.map(e => [e.script, e]));
+  const byScript = new Map(registry.map((e) => [e.script, e]));
   for (const entry of registry) {
     if (entry.pair === "—" || entry.pair === "") continue;
     const pairEntry = byScript.get(entry.pair);
     if (!pairEntry) {
-      warnings.push(
-        `⚠️  PAIR MISSING: \`${entry.script}\` declares pair \`${entry.pair}\` but it is not in registry`
-      );
+      warnings.push(`⚠️  PAIR MISSING: \`${entry.script}\` declares pair \`${entry.pair}\` but it is not in registry`);
       continue;
     }
     // Version sync check: both files should have same major.minor version
@@ -560,13 +832,13 @@ function verify(): boolean {
     const [ps1Maj, ps1Min] = pairEntry.version.split(".").map(Number);
     if (shMaj !== ps1Maj || shMin !== ps1Min) {
       warnings.push(
-        `⚠️  PAIR VERSION DRIFT: \`${entry.script}\` v${entry.version} ↔ \`${entry.pair}\` v${pairEntry.version} — consider aligning versions`
+        `⚠️  PAIR VERSION DRIFT: \`${entry.script}\` v${entry.version} ↔ \`${entry.pair}\` v${pairEntry.version} — consider aligning versions`,
       );
     }
     // Status sync check: both should have same status
     if (entry.status !== pairEntry.status) {
       warnings.push(
-        `⚠️  PAIR STATUS DRIFT: \`${entry.script}\` (${entry.status}) ↔ \`${entry.pair}\` (${pairEntry.status}) — statuses should match`
+        `⚠️  PAIR STATUS DRIFT: \`${entry.script}\` (${entry.status}) ↔ \`${entry.pair}\` (${pairEntry.status}) — statuses should match`,
       );
     }
   }
@@ -580,7 +852,7 @@ function verify(): boolean {
   const templateScriptsMd = join(templateScriptsDir, SCRIPTS_MD_FILENAME);
   if (contextLayer === "L0" && existsSync(templateScriptsMd)) {
     const templateRegistry = parseRegistry(readFileSync(templateScriptsMd, "utf-8"));
-    const templateRegistered = new Map(templateRegistry.map(e => [e.script, e]));
+    const templateRegistered = new Map(templateRegistry.map((e) => [e.script, e]));
     const templateFiles = walkScripts(templateScriptsDir)
       .map((absPath) => relative(templateScriptsDir, absPath).replace(/\\/g, "/"))
       .sort();
@@ -588,11 +860,11 @@ function verify(): boolean {
       const entry = templateRegistered.get(file);
       if (!entry) {
         errors.push(
-          `Template registry gap: \`${file}\` ships in templates/common/scripts/ but has no row in its SCRIPTS.md Registry — add a row or remove the file`
+          `Template registry gap: \`${file}\` ships in templates/common/scripts/ but has no row in its SCRIPTS.md Registry — add a row or remove the file`,
         );
       } else if (L0_ONLY_LAYERS.has(entry.layer)) {
         errors.push(
-          `Template propagation mismatch: \`${file}\` ships in templates/common/scripts/ but its template-registry row is tagged \`${entry.layer}\` — fix the propagation tag to L0+L1 or remove the file from the template`
+          `Template propagation mismatch: \`${file}\` ships in templates/common/scripts/ but its template-registry row is tagged \`${entry.layer}\` — fix the propagation tag to L0+L1 or remove the file from the template`,
         );
       }
     }
@@ -616,7 +888,7 @@ function verify(): boolean {
     const constant = content.match(/const VERSION\s*=\s*["'](\d+\.\d+\.\d+)["']/);
     if (header && constant && header[1] !== constant[1]) {
       errors.push(
-        `Version-const drift: \`${script}\` header @version ${header[1]} ≠ const VERSION ${constant[1]} — align the two (the const is what --help prints)`
+        `Version-const drift: \`${script}\` header @version ${header[1]} ≠ const VERSION ${constant[1]} — align the two (the const is what --help prints)`,
       );
     }
   }
@@ -629,7 +901,7 @@ function verify(): boolean {
     const baselinePath = join(scriptsDir, "helpers", "typecheck-baseline.json");
     if (!existsSync(baselinePath)) {
       errors.push(
-        `Typecheck baseline missing: \`scripts/helpers/typecheck-baseline.json\` — the typecheck gate cannot run without it`
+        `Typecheck baseline missing: \`scripts/helpers/typecheck-baseline.json\` — the typecheck gate cannot run without it`,
       );
     } else {
       try {
@@ -638,11 +910,41 @@ function verify(): boolean {
           errors.push(`Typecheck baseline malformed: \`count\` is not a number`);
         } else if (baseline.count > 0) {
           errors.push(
-            `Typecheck baseline loosened: \`count\` is ${baseline.count}, recorded policy is 0 (2026-09-11 triage: any type error fails) — fix the errors instead of raising the baseline`
+            `Typecheck baseline loosened: \`count\` is ${baseline.count}, recorded policy is 0 (2026-09-11 triage: any type error fails) — fix the errors instead of raising the baseline`,
           );
         }
       } catch {
         errors.push(`Typecheck baseline unparseable: \`scripts/helpers/typecheck-baseline.json\` is not valid JSON`);
+      }
+    }
+  }
+
+  // Check 10: CI workflow script references (U-20261112-014). Every
+  // `bun scripts/<name>.ts` invocation in .github/workflows/*.yml|*.yaml must
+  // resolve to an existing file under scripts/ — the prune-recurrence class
+  // (T-20261108-008: a deleted script left ci.yml invoking it) silently broke
+  // CI. Error-level, mirroring the ghost-entry convention. Runs wherever a
+  // .github/workflows directory exists relative to the context root (L0 and
+  // projects carry one; L1/L2 template trees do not).
+  const workflowsDir = join(workspaceRoot, ".github", "workflows");
+  if (existsSync(workflowsDir)) {
+    const workflows: Array<{ name: string; content: string }> = [];
+    for (const entry of fs.readdirSync(workflowsDir)) {
+      if (!entry.endsWith(".yml") && !entry.endsWith(".yaml")) continue;
+      const abs = join(workflowsDir, entry);
+      if (!fs.statSync(abs).isFile()) continue;
+      try {
+        workflows.push({ name: entry, content: readFileSync(abs, "utf-8") });
+      } catch {
+        continue; // unreadable workflow — CI itself will fail on it, not this gate
+      }
+    }
+    const scriptsExist = (script: string): boolean => existsSync(join(workspaceRoot, script));
+    for (const ref of findDanglingWorkflowScriptRefs(workflows)) {
+      if (!scriptsExist(ref.script)) {
+        errors.push(
+          `Dangling CI workflow reference: \`.github/workflows/${ref.workflow}\` invokes \`${ref.script}\` but the file does not exist at the context root — restore the script or update the workflow (U-20261112-014)`,
+        );
       }
     }
   }
@@ -669,9 +971,7 @@ function verify(): boolean {
     console.log(`\n❌ ${errors.length} error(s) found — pre-commit blocked`);
     passed = false;
   } else {
-    console.log(
-      `✅ All ${registry.length} registered scripts verified (${warnings.length} warning(s))`
-    );
+    console.log(`✅ All ${registry.length} registered scripts verified (${warnings.length} warning(s))`);
   }
 
   return passed;
@@ -706,23 +1006,17 @@ function generate(): void {
 
     const updated = existing.replace(
       /(\| script \|.*?\n\|[-| ]+\|\n)([\s\S]*?)(?=\n---|\n## )/,
-      `${header}\n${rows.join("\n")}\n`
+      `${header}\n${rows.join("\n")}\n`,
     );
 
     writeFileSync(scriptsMdPath, updated, "utf-8");
-    console.log(
-      `✅ Registry updated: ${rows.length} scripts (${actualScripts.length} on disk)`
-    );
+    console.log(`✅ Registry updated: ${rows.length} scripts (${actualScripts.length} on disk)`);
     console.log(`   Review SCRIPTS.md before committing — metadata is preserved for known scripts`);
     return;
   }
 
   // Fresh generate
-  const rows = actualScripts
-    .map(
-      (s) => `| \`${s}\` | L0 | 1.0.0 | active | — | — | common | — |`
-    )
-    .join("\n");
+  const rows = actualScripts.map((s) => `| \`${s}\` | L0 | 1.0.0 | active | — | — | common | — |`).join("\n");
 
   const draft = `# SCRIPTS.md — Script Lifecycle Registry
 
@@ -768,9 +1062,10 @@ function fixUnregistered(): void {
   const content = readFileSync(scriptsMdPath, "utf-8");
   const registry = parseRegistry(content);
   const actualScripts = getActualScripts();
-  const relevantRegisteredNames = contextLayer === "L0"
-    ? new Set(registry.map((e) => e.script))
-    : new Set(registry.filter(isLayerRelevant).map((e) => e.script));
+  const relevantRegisteredNames =
+    contextLayer === "L0"
+      ? new Set(registry.map((e) => e.script))
+      : new Set(registry.filter(isLayerRelevant).map((e) => e.script));
   const unregistered = actualScripts.filter((s) => !relevantRegisteredNames.has(s));
   if (unregistered.length === 0) {
     console.log(`✅ --fix: no unregistered scripts — Registry is in sync with scripts/`);
@@ -781,7 +1076,9 @@ function fixUnregistered(): void {
     let version = "1.0.0";
     try {
       version = extractHeaderVersion(readFileSync(join(scriptsDir, script), "utf-8"));
-    } catch { /* header unreadable — default 1.0.0 */ }
+    } catch {
+      /* header unreadable — default 1.0.0 */
+    }
     return buildFixRow(script, version, contextLayer, contextLayer, today);
   });
   const result = insertRowsIntoRegistry(content, rows);

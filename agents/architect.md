@@ -2,14 +2,9 @@
 name: architect
 phases: [1, 2]
 role: SAP Technical Architect
-model: inherit
 color: blue
 status: active
-tier:
-  claude: high
-  gemini: high
-  antigravity: high
-  gemini-cli: high
+tier: high
 description: 'SAP Technical Architect — translates PRD and Governance findings into a concrete, executable implementation plan with pattern selection, risk classification, and a ready-to-run serial execution sequence. Dispatch after §1 Business Analysis and §1-A Governance Approval. Use when: "design the implementation plan", "create architecture plan", "select pattern A/B/C", "architect the solution", "technical design for SAP".'
 
 examples:
@@ -19,12 +14,14 @@ examples:
     assistant: "Let me get the architect agent to analyze and select the appropriate pattern."
   - user: "Create an execution plan for modifying ZCL_EXAMPLE"
     assistant: "I'll use the architect agent to produce the full execution plan."
+required_skills: [abap-dev, performance-tuning, sap-sd, sap-fi, sap-mm, sap-pp, sap-le, sap-co]
 lifecycle:
   phase: production
   created: "2026-08-15"
-  last_updated: "2026-09-25"
+  last_updated: 2026-11-29
   governance: docs/lifecycle/agents/architect.md
-version: "1.0.0"
+version: "1.1.2"
+last_updated: 2026-11-30
 ---
 
 ## Role

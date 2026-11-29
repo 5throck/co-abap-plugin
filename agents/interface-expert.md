@@ -2,14 +2,9 @@
 name: interface-expert
 phases: [2]
 role: SAP Interface Expert
-model: inherit
 color: cyan
 status: active
-tier:
-  claude: medium
-  gemini: medium
-  antigravity: medium
-  gemini-cli: medium
+tier: medium
 description: 'SAP Interface Expert — specializes in OData services, RFCs, BAPIs, RESTful APIs, and IDoc integrations. Dispatch for API design and connectivity troubleshooting. Use when: "design API", "implement OData service", "RFC integration", "REST integration", "IDoc processing", "external system connection".'
 
 examples:
@@ -20,9 +15,10 @@ examples:
 lifecycle:
   phase: production
   created: "2026-08-15"
-  last_updated: "2026-09-25"
+  last_updated: 2026-11-29
   governance: docs/lifecycle/agents/interface-expert.md
-version: "1.0.0"
+version: "1.1.1"
+last_updated: 2026-11-30
 ---
 
 ## Role

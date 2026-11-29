@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.3.0
+// @version 1.6.0
 // @description Scans workspace Markdown files for broken relative file links.
 //              Invoked by dev-sync.ts as a pre-flight link validation gate and
 //              spawned by audit.ts as the docs relative-link gate.
@@ -8,6 +8,19 @@
 //              The docs/ subdirectories have many historical cross-references that
 //              are managed by the validate-doc-folder.ts validator separately.
 //              Use --dir to scan a specific directory, --all to scan all of docs/.
+//
+//              v1.5.0 (template-quality batch 3, T-20261005-019): --all now also
+//              walks templates/<variant>/docs/** (default scope unchanged).
+//              Variant-doc links get the same per-link post-scaffold resolution
+//              allowance as common (rules (i)-(iv), generalized from the
+//              templates/common/docs tree to any templates/<name>/docs tree),
+//              plus a common-delivered allowlist — links that only resolve once
+//              the scaffold delivers their target (docs/context.md,
+//              docs/governance/**, docs/VERSION_MANIFEST.md, CLAUDE.md,
+//              GEMINI.md, .env.sample at the template root) are skipped. Links
+//              still unresolved are WARNINGS, never errors: variant content is
+//              remediated by fleet agents and scaffold delivery differs per
+//              variant — flag-then-report, don't gate.
 //
 //              v1.3.0 (T-20260927-018): fenced code blocks are dropped before
 //              link matching. Code samples legitimately contain non-links —
@@ -39,9 +52,25 @@
 //              agents-md-pointer-integrity precedent). _examples/ is scaffold
 //              staging, not delivered docs, and is excluded from this scope.
 // @usage bun scripts/validate-docs-links.ts [--dir <path>] [--all] [--verbose]
+//
+//              v1.6.0 (ADR-0101 §Decision 6 arm, T-20261026-012): platform
+//              skeleton anchor check. Relative links from delivered governance
+//              docs (workspace docs/governance/** and templates/<name>/docs/
+//              governance/**) into the platform docs (CLAUDE.md / GEMINI.md)
+//              must resolve their anchor fragments against
+//              templates/common/{CLAUDE,GEMINI}.md heading slugs — the project
+//              delivery source — instead of the workspace-root copies (or not
+//              at all, which is what the v1.5.0 common-delivered allowance
+//              did for the exact CLAUDE/GEMINI link class that forced the
+//              #1604 stopgap retarget). File-existence semantics are
+//              unchanged: the platform docs themselves remain
+//              delivery-allowed in variant template docs. Severity follows
+//              the file's existing split: error in the default and --all
+//              workspace scopes, warning (never gating) in variant
+//              template-docs scope.
 
-import { existsSync, readdirSync, statSync, readFileSync } from "fs";
-import { join, resolve, dirname, extname, relative, sep } from "path";
+import { existsSync, readdirSync, statSync, readFileSync, type Stats } from "node:fs";
+import { join, resolve, dirname, extname, relative, sep, basename } from "node:path";
 
 const WORKSPACE_ROOT = resolve(import.meta.dir, "..");
 const args = process.argv.slice(2);
@@ -50,15 +79,7 @@ const scanAll = args.includes("--all");
 const dirArg = args.find((a) => a.startsWith("--dir="))?.split("=")[1];
 
 // Directories to skip during recursive scan
-const SKIP_DIRS = new Set([
-  "node_modules",
-  ".git",
-  "dist",
-  "build",
-  ".tmp",
-  ".cache",
-  ".gateguard-state",
-]);
+const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".tmp", ".cache", ".gateguard-state"]);
 
 // Placeholder example paths to skip (documentation examples, not real links)
 const EXAMPLE_PATH_PATTERNS = [
@@ -81,6 +102,65 @@ const TEMPLATE_STAGING_SKIP = new Set(["_examples"]);
 // get the post-scaffold resolution allowance (see header, rules (i)-(iv)).
 const TEMPLATE_DOCS_ROOT = join(WORKSPACE_ROOT, "templates", "common", "docs");
 
+// v1.5.0: common-delivered links — targets the scaffold delivers post-scaffold
+// (l0-ref/scaffold delivery rules), so a template doc referencing them is not
+// broken even though the file is absent from the template tree. Matched on the
+// link's resolved location relative to its template root. Anything outside this
+// list that still fails resolution is a warning, never an error ("when unsure,
+// warn not error").
+function isCommonDeliveredPath(templateRoot: string, mdDir: string, hrefClean: string): boolean {
+  const relToTpl = relative(templateRoot, resolve(mdDir, hrefClean)).split(sep).join("/");
+  if (relToTpl.startsWith("..")) return false;
+  return (
+    relToTpl === "docs/context.md" ||
+    relToTpl === "docs/VERSION_MANIFEST.md" ||
+    relToTpl.startsWith("docs/governance/") ||
+    relToTpl === "CLAUDE.md" ||
+    relToTpl === "GEMINI.md" ||
+    relToTpl === ".env.sample"
+  );
+}
+
+/**
+ * v1.5.0: the templates/<name> root when `mdPath` lives under
+ * templates/<name>/docs/, else null. Generalizes the v1.2.0 common-only
+ * allowance to every template's docs tree (the templates/common behavior —
+ * bases and error semantics — is unchanged by the generalization).
+ */
+function templateDocsOwner(mdPath: string): string | null {
+  const rel = relative(join(WORKSPACE_ROOT, "templates"), mdPath);
+  if (rel.startsWith("..") || rel === "") return null;
+  const parts = rel.split(sep);
+  if (parts.length < 3 || parts[1] !== "docs") return null; // <name>/docs/<file...>
+  return join(WORKSPACE_ROOT, "templates", parts[0]);
+}
+
+/**
+ * v1.6.0 (ADR-0101 §Decision 6 arm): the platform skeleton delivery source for
+ * links into the platform docs — templates/common/CLAUDE.md or
+ * templates/common/GEMINI.md — when `mdPath` lives in a delivered governance
+ * docs tree (workspace docs/governance/** or a template docs governance
+ * subtree) and `hrefClean` names one of the two platform docs. Anchors of this
+ * link class must resolve against the delivery source's heading slugs because
+ * the delivered project copy is what readers click (the 09-12 / #1604
+ * incident invariant). Returns null for every other link — the arm does not
+ * change how non-platform or non-governance links are checked.
+ */
+function platformSkeletonSource(mdPath: string, mdDir: string, hrefClean: string): string | null {
+  const base = basename(hrefClean);
+  if (base !== "CLAUDE.md" && base !== "GEMINI.md") return null;
+  const source = join(WORKSPACE_ROOT, "templates", "common", base);
+  if (!existsSync(source)) return null;
+  const relGov = relative(join(WORKSPACE_ROOT, "docs", "governance"), mdPath);
+  if (!relGov.startsWith("..") && relGov !== "") return source;
+  const templateRoot = templateDocsOwner(mdPath);
+  if (templateRoot !== null) {
+    const relToTpl = relative(templateRoot, mdDir).split(sep).join("/");
+    if (relToTpl === "docs/governance" || relToTpl.startsWith("docs/governance/")) return source;
+  }
+  return null;
+}
+
 // Link pattern: [text](path#fragment) — captures relative paths plus their
 // optional anchor fragment (v1.1.0 verifies fragments; not http/https/mailto/#-only anchors)
 const RELATIVE_LINK_RE = /\[([^\]]*)\]\(([^)#\s]+)(#[^)\s]+)?\)/g;
@@ -89,6 +169,8 @@ let totalFiles = 0;
 let totalLinks = 0;
 let brokenLinks = 0;
 const errors: string[] = [];
+// v1.5.0: variant template-docs findings under --all are informational.
+const templateDocWarnings: string[] = [];
 
 /**
  * GitHub-style heading slug: lowercase, strip combining marks, drop characters
@@ -99,13 +181,15 @@ const errors: string[] = [];
  * "10-terminology--canonical-definitions".
  */
 function headingSlug(headingText: string): string {
-  return headingText
-    .trim()
-    .toLowerCase()
-    // eslint-disable-next-line no-irregular-whitespace
-    .replace(/[̀-ͯ]/g, "") // combining diacritics
-    .replace(/[^\p{L}\p{N}\p{M}\s\-_]/gu, "")
-    .replace(/\s/g, "-");
+  return (
+    headingText
+      .trim()
+      .toLowerCase()
+      // eslint-disable-next-line no-irregular-whitespace
+      .replace(/[̀-ͯ]/g, "") // combining diacritics
+      .replace(/[^\p{L}\p{N}\p{M}\s\-_]/gu, "")
+      .replace(/\s/g, "-")
+  );
 }
 
 /**
@@ -124,7 +208,14 @@ function stripFencedBlocks(content: string): string {
     }
     if (!inFence) kept.push(line);
   }
-  return kept.join("\n");
+  // T-20261003-015: also drop INLINE code spans — CHANGELOG history quotes link SYNTAX
+  // inside backticks (e.g. the A-6 rule's `](docs/context.md)` rewrite), which is prose
+  // about links, never a live link. Strip after fence removal; a span cannot cross lines.
+  return kept
+    .join("\n")
+    .split("\n")
+    .map((line) => line.replace(/`[^`]*`/g, (span) => " ".repeat(span.length)))
+    .join("\n");
 }
 
 /**
@@ -150,7 +241,10 @@ function collectAnchorFragments(mdPath: string): Set<string> {
     if (!heading) continue;
     const explicit = heading[2].match(/\{#([A-Za-z0-9_-]+)\}/);
     if (explicit) fragments.add(explicit[1].toLowerCase());
-    const text = heading[2].replace(/\s*#+\s*$/, "").replace(/\{#[A-Za-z0-9_-]+\}/g, "").trim();
+    const text = heading[2]
+      .replace(/\s*#+\s*$/, "")
+      .replace(/\{#[A-Za-z0-9_-]+\}/g, "")
+      .trim();
     fragments.add(headingSlug(text));
   }
   return fragments;
@@ -173,7 +267,7 @@ function collectMdFiles(dir: string, recurse = true, extraSkipDirs?: Set<string>
   }
   for (const entry of entries) {
     const fullPath = join(dir, entry);
-    let stat;
+    let stat: Stats;
     try {
       stat = statSync(fullPath);
     } catch {
@@ -216,14 +310,21 @@ function checkFile(mdPath: string): void {
   const mdDir = dirname(mdPath);
   // v1.2.0: post-scaffold resolution allowance for template docs, applied per
   // link (whole files are never skipped). Candidate bases in resolution order;
-  // see the header for rules (i)-(iv). Files outside the template docs keep
-  // the plain relative-path behavior.
+  // see the header for rules (i)-(iv). v1.5.0 generalizes the allowance from
+  // the templates/common/docs tree to every templates/<name>/docs tree — the
+  // common behavior (same bases, error semantics) is unchanged. Files outside
+  // any template docs keep the plain relative-path behavior.
+  const templateRoot = templateDocsOwner(mdPath);
+  // Variant template docs (all but common): under --all their unresolved links
+  // are warnings, and common-delivered links are skipped (delivery allowance).
+  const isVariantDocs = templateRoot !== null && basename(templateRoot) !== "common";
   const candidateBases: string[] = [mdDir];
-  if (!relative(TEMPLATE_DOCS_ROOT, mdPath).startsWith("..")) {
+  if (templateRoot !== null) {
+    const docsRel = relative(join(templateRoot, "docs"), mdDir);
     candidateBases.push(
       WORKSPACE_ROOT, // (ii) repo-root-relative authoring
-      join(WORKSPACE_ROOT, "templates", "common"), // (iii) template delivery tree
-      join(WORKSPACE_ROOT, "docs", relative(TEMPLATE_DOCS_ROOT, mdDir)), // (iv) delivered docs/ root
+      templateRoot, // (iii) template delivery tree
+      join(WORKSPACE_ROOT, "docs", docsRel), // (iv) delivered docs/ root
     );
   }
   RELATIVE_LINK_RE.lastIndex = 0;
@@ -250,8 +351,37 @@ function checkFile(mdPath: string): void {
     }
 
     if (target === null) {
-      brokenLinks++;
       const rel = mdPath.replace(WORKSPACE_ROOT + "\\", "").replace(WORKSPACE_ROOT + "/", "");
+      // v1.5.0: variant template docs — allowance-listed deliveries are skipped,
+      // anything else is a warning (never an error).
+      if (isVariantDocs && templateRoot !== null) {
+        if (isCommonDeliveredPath(templateRoot, mdDir, hrefClean)) {
+          // v1.6.0: the delivery allowance skips FILE existence only. The
+          // anchor of a platform-doc link (CLAUDE.md / GEMINI.md) from a
+          // delivered governance tree still resolves against the delivery
+          // source's slugs (ADR-0101 §Decision 6) — the exact skipped class
+          // that forced the #1604 stopgap retarget. Warning semantics, like
+          // every variant template-docs finding.
+          const skeletonSource = platformSkeletonSource(mdPath, mdDir, hrefClean);
+          if (
+            skeletonSource !== null &&
+            fragment !== null &&
+            !collectAnchorFragments(skeletonSource).has(fragment.toLowerCase())
+          ) {
+            const msg = `  WARN ${rel}: template-doc anchor → ${href} (no matching heading in the delivery source templates/common/${basename(
+              skeletonSource,
+            )})`;
+            templateDocWarnings.push(msg);
+            if (verbose) console.error(msg);
+          }
+          continue;
+        }
+        const msg = `  WARN ${rel}: template-doc link does not resolve pre-scaffold → ${href} (post-scaffold delivery or stale — verify manually)`;
+        templateDocWarnings.push(msg);
+        if (verbose) console.error(msg);
+        continue;
+      }
+      brokenLinks++;
       const msg = `  ${rel}: broken link → ${href}`;
       errors.push(msg);
       if (verbose) console.error(msg);
@@ -262,21 +392,35 @@ function checkFile(mdPath: string): void {
     if (fragment && extname(target) === ".md") {
       // D4: Check for § character in the fragment — GitHub strips it from headings
       if (fragment.includes("§")) {
-        brokenLinks++;
         const rel = mdPath.replace(WORKSPACE_ROOT + "\\", "").replace(WORKSPACE_ROOT + "/", "");
         const correctedFragment = fragment.replace(/§/g, "");
         const msg = `  ${rel}: anchor contains '§', which GitHub strips from slugs; use #${correctedFragment} instead → ${hrefClean}#${correctedFragment}`;
-        errors.push(msg);
-        if (verbose) console.error(msg);
+        if (isVariantDocs) {
+          templateDocWarnings.push(`  WARN${msg.replace(/^  /, " ")}`);
+          if (verbose) console.error(`  WARN${msg.replace(/^  /, " ")}`);
+        } else {
+          brokenLinks++;
+          errors.push(msg);
+          if (verbose) console.error(msg);
+        }
         continue;
       }
-      const fragments = collectAnchorFragments(target);
+      // v1.6.0: platform-doc links from delivered governance docs resolve
+      // against the delivery source's slugs (ADR-0101 §Decision 6), not the
+      // workspace-root copy's.
+      const skeletonSource = platformSkeletonSource(mdPath, mdDir, hrefClean);
+      const fragments = collectAnchorFragments(skeletonSource ?? target);
       if (fragments.size > 0 && !fragments.has(fragment.toLowerCase())) {
-        brokenLinks++;
         const rel = mdPath.replace(WORKSPACE_ROOT + "\\", "").replace(WORKSPACE_ROOT + "/", "");
         const msg = `  ${rel}: broken anchor → ${hrefClean}#${fragment} (no matching heading in target)`;
-        errors.push(msg);
-        if (verbose) console.error(msg);
+        if (isVariantDocs) {
+          templateDocWarnings.push(`  WARN${msg.replace(/^  /, " ")}`);
+          if (verbose) console.error(`  WARN${msg.replace(/^  /, " ")}`);
+        } else {
+          brokenLinks++;
+          errors.push(msg);
+          if (verbose) console.error(msg);
+        }
       }
     }
   }
@@ -292,6 +436,25 @@ if (dirArg) {
 } else if (scanAll) {
   // Full docs/ recursive scan (for CI deep validation)
   mdFiles = collectMdFiles(join(WORKSPACE_ROOT, "docs"), true);
+  // v1.5.0 (template-quality batch 3, T-20261005-019): --all also walks
+  // templates/<variant>/docs/** — with the post-scaffold allowance, the
+  // common-delivered allowlist, and warning-only semantics (see header).
+  // Default scope is unchanged; templates/common/docs stays in the default
+  // (error-semantics) scope via the branch below.
+  const templatesDir = join(WORKSPACE_ROOT, "templates");
+  let templateEntries: string[] = [];
+  try {
+    templateEntries = readdirSync(templatesDir);
+  } catch {
+    /* no templates dir */
+  }
+  for (const entry of templateEntries) {
+    if (entry === "common") continue; // already gated with error semantics in the default scope
+    const docsDir = join(templatesDir, entry, "docs");
+    if (existsSync(docsDir)) {
+      mdFiles.push(...collectMdFiles(docsDir, true, TEMPLATE_STAGING_SKIP));
+    }
+  }
 } else {
   // Default: docs/ root level files only (no subdirectories)
   // Subdirectories like adr/, designs/, architecture/ have many historical
@@ -301,12 +464,27 @@ if (dirArg) {
   // recursive. _examples/ is scaffold staging and skipped via
   // TEMPLATE_STAGING_SKIP; template Projects staging lives outside docs/.
   mdFiles.push(...collectMdFiles(TEMPLATE_DOCS_ROOT, true, TEMPLATE_STAGING_SKIP));
+  // T-20261003-015 (2026-10-03 review, standards M3): CHANGELOG entries cite docs/
+  // paths and a dead one (the team-gateway QA review) had survived since 2026-09-27
+  // because the ledger sat outside every scan scope. Its links resolve relative to
+  // the workspace root, same as docs/-root files.
+  const changelog = join(WORKSPACE_ROOT, "CHANGELOG.md");
+  if (existsSync(changelog)) mdFiles.push(changelog);
 }
 
 if (verbose) console.log(`🔍 Scanning ${mdFiles.length} markdown file(s) for broken links...\n`);
 
 for (const f of mdFiles) {
   checkFile(f);
+}
+
+// v1.5.0: variant template-docs findings are informational — printed, never
+// gated on (the exit code below depends only on brokenLinks).
+if (templateDocWarnings.length > 0) {
+  console.error(
+    `\n⚠️  ${templateDocWarnings.length} template-docs link warning(s) in --all scope (informational, not gated):\n`,
+  );
+  for (const w of templateDocWarnings) console.error(w);
 }
 
 if (brokenLinks > 0) {
@@ -317,6 +495,11 @@ if (brokenLinks > 0) {
 } else {
   if (verbose) {
     console.log(`\n✅ All ${totalLinks} relative links in ${totalFiles} markdown files resolve correctly.`);
+  }
+  if (!verbose && templateDocWarnings.length > 0) {
+    console.error(
+      `\n✅ 0 broken links in ${totalFiles} markdown file(s) (${templateDocWarnings.length} template-docs warning(s) above; informational).`,
+    );
   }
   process.exit(0);
 }

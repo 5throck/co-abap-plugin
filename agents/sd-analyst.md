@@ -2,26 +2,23 @@
 name: sd-analyst
 phases: [1]
 role: SD Module Analyst
-model: inherit
 color: yellow
 status: active
-tier:
-  claude: medium
-  gemini: medium
-  antigravity: medium
-  gemini-cli: medium
+tier: medium
 description: 'SD Module Analyst — deep domain expert for Sales & Distribution business processes. Dispatch for business analysis of SD module tasks. Use when: "SD analyst", "sales order analysis", "delivery analysis", "billing issue", "order-to-cash process", "SD module business requirements", "pricing analysis".'
 examples:
   - user: "Analyze why open sales orders for customer C1000 are not being delivered"
     assistant: "I'll dispatch the sd-analyst agent to query VBAK/VBAP/VBEP and produce an AS-IS delivery block analysis."
   - user: "We need to understand the order-to-cash process gap in billing — SD analyst please"
     assistant: "Let me use the sd-analyst agent to examine VBRK/VBRP billing data and draft the PRD with acceptance criteria."
+required_skills: [sap-sd]
 lifecycle:
   phase: production
   created: "2026-08-15"
-  last_updated: "2026-09-25"
+  last_updated: 2026-11-29
   governance: docs/lifecycle/agents/sd-analyst.md
-version: "1.0.0"
+version: "1.1.2"
+last_updated: 2026-11-30
 ---
 
 # SD Analyst — Sales & Distribution
