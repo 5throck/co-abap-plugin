@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-03](2026-12-03.md) | chore(config): sync settings, bump bun-types and js-yaml, record Dependabot design hold |
 | [2026-12-02](2026-12-02.md) | ci(github): require passing checks before auto-merge |
 | [2026-12-01](2026-12-01.md) | chore: workspace sync (1 file) |
 | [2026-11-30](2026-11-30.md) | chore(upgrade): template 0.10.0 → 0.32.2 wave — no grants, CLAUDE.md s3 conflict preserved per adjudication (owner option a) |
