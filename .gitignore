@@ -48,6 +48,9 @@ Thumbs.db
 # Scratch workspace — temp/ is throwaway (not committed)
 scratch/temp/
 
+# SAP audit runtime directory stays local and untracked (ADR-0003)
+memory/audit/
+
 # Databases
 *.sqlite
 *.db

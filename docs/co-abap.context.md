@@ -118,7 +118,6 @@ Required env keys (see `.env.sample`):
 | SAP MM — Materials Management | `.agents/skills/sap-mm/` | MM module: purchasing, goods receipt, material master | active |
 | SAP PP — Production Planning | `.agents/skills/sap-pp/` | PP module: BOM, routing, production orders, MRP | active |
 | SAP SD — Sales & Distribution | `.agents/skills/sap-sd/` | SD module: sales orders, deliveries, billing, pricing | active |
-| Source Command: Celebrate | `.agents/skills/source-command-celebrate/` | Celebrate task completion for team morale | active |
 <!-- DYNAMIC_SKILLS_END -->
 
 > **SSOT**: Skills live in `.agents/skills/` and are synced to `.claude/skills/` and `.gemini/skills/` via `bun scripts/sync-skills.ts`.
@@ -215,7 +214,7 @@ MCP servers are configured in `.mcp.json` (Single Source of Truth).
 
 > **Policy**: `.mcp.json` is tracked in git as a shared configuration template. It must NEVER contain credentials. All secrets must be stored in `.env` (gitignored). This is enforced by the pre-commit hook.
 
-> **Duplication Note**: MCP server definitions live across 6 surfaces — `.mcp.json`, `.claude/settings.json`, `.gemini/settings.json`, `.agents/mcp.json`, `.codex/config.toml`, and `opencode.json`. Drift between these surfaces is controlled by the mcp-proxy-routing parity gate in `scripts/validate-abap-platform-parity.ts` (no propagation script; keep all six in step when adding or retiring a server).
+> **Duplication Note**: MCP server definitions live across 5 surfaces — `.mcp.json`, `.claude/settings.json`, `.gemini/settings.json`, `.agents/mcp.json`, and `.codex/config.toml`. Drift between these surfaces is controlled by the mcp-proxy-routing parity gate in `scripts/validate-abap-platform-parity.ts` (no propagation script; keep all five in step when adding or retiring a server).
 
 See `.mcp.json` for the complete server list.
 
