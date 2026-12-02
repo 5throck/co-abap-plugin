@@ -37,7 +37,7 @@ Used by the `security-expert` agent to ensure that no hardcoded credentials or m
    - Fail on **high or critical** vulnerabilities — same threshold as the CI gate
      (`.github/workflows/test.yml` "Security audit - dependency vulnerabilities").
      Low/moderate findings are reported as a summary without failing.
-   - Remediation path: dispatch `update-bun-packages` (do not hand-edit lockfiles).
+   - Remediation path: update the dependency with `bun update <package>` and commit the regenerated lockfile (do not hand-edit lockfiles).
    - This complements CI: CI catches regressions at PR time, this step gives
      immediate visibility when a newly disclosed CVE arrives between runs.
 3. Verify `.githooks/` permissions (should be executable on Unix-like systems).

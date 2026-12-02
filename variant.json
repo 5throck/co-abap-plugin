@@ -145,10 +145,6 @@
     {
       "name": "sap-sd",
       "file": "skills/sap-sd/SKILL.md"
-    },
-    {
-      "name": "source-command-celebrate",
-      "file": "skills/source-command-celebrate/SKILL.md"
     }
   ],
   "skill_manifest": {
@@ -233,15 +229,6 @@
         "phases": [
           3,
           4
-        ],
-        "platform_parity": "required"
-      },
-      {
-        "name": "source-command-celebrate",
-        "layer": "variant",
-        "used_by_agents": [],
-        "phases": [
-          6
         ],
         "platform_parity": "required"
       },

@@ -3,12 +3,12 @@
   "graph_profile": "deg/v2",
   "nodes": [
     {
-      "id": "adr:0001",
+      "id": "adr:0002",
       "type": "adr",
       "layer": "L3"
     },
     {
-      "id": "adr:0002",
+      "id": "adr:0003",
       "type": "adr",
       "layer": "L3"
     },
@@ -345,91 +345,6 @@
       "layer": "L3"
     },
     {
-      "id": "output_type.acceptance_report",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.automation_scripts",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.data_layer_design",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.data_model_report",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.feasibility_findings",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.form_outputs",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.functional_requirement",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.implementation_package",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.interface_design",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.module_impact_notes",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.review_findings",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.solution_blueprint",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.system_state_report",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.technical_analysis",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.test_report",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.transport_plan",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
-      "id": "output_type.ui_enhancement",
-      "type": "output_type",
-      "layer": "L3"
-    },
-    {
       "id": "phase:root/1",
       "type": "phase",
       "layer": "L3",
@@ -463,36 +378,6 @@
       "layer": "L3",
       "scope": "root",
       "ordinal": 6
-    },
-    {
-      "id": "procedure.co-abap.custom-dev-delivery",
-      "type": "procedure",
-      "layer": "L3"
-    },
-    {
-      "id": "procedure.co-abap.requirements-analysis",
-      "type": "procedure",
-      "layer": "L3"
-    },
-    {
-      "id": "procedure.co-abap.security-closeout-review",
-      "type": "procedure",
-      "layer": "L3"
-    },
-    {
-      "id": "procedure.co-abap.security-readiness-baseline",
-      "type": "procedure",
-      "layer": "L3"
-    },
-    {
-      "id": "procedure.co-abap.solution-blueprint",
-      "type": "procedure",
-      "layer": "L3"
-    },
-    {
-      "id": "procedure.co-abap.transport-release",
-      "type": "procedure",
-      "layer": "L3"
     },
     {
       "id": "skill:root/abap-code-review",
@@ -621,24 +506,6 @@
       ]
     },
     {
-      "id": "skill:root/delegate-to-hub",
-      "type": "skill",
-      "layer": "L3",
-      "name": "delegate-to-hub",
-      "scope": "root",
-      "capability": "delegate-to-hub",
-      "content_hash": "6a8d68b6e8a283da",
-      "version": "1.0.1",
-      "mirrors": [
-        "skills/delegate-to-hub/SKILL.md",
-        ".claude/skills/delegate-to-hub/SKILL.md",
-        ".gemini/skills/delegate-to-hub/SKILL.md",
-        ".agents/skills/delegate-to-hub/SKILL.md",
-        ".codex/skills/delegate-to-hub/SKILL.md",
-        ".hermes/skills/delegate-to-hub/SKILL.md"
-      ]
-    },
-    {
       "id": "skill:root/design-foundation",
       "type": "skill",
       "layer": "L3",
@@ -744,24 +611,6 @@
         ".agents/skills/explain-me/SKILL.md",
         ".codex/skills/explain-me/SKILL.md",
         ".hermes/skills/explain-me/SKILL.md"
-      ]
-    },
-    {
-      "id": "skill:root/finishing-a-development-branch",
-      "type": "skill",
-      "layer": "L3",
-      "name": "finishing-a-development-branch",
-      "scope": "root",
-      "capability": "finishing-a-development-branch",
-      "content_hash": "7aa95cd39dce01f1",
-      "version": "1.1.1",
-      "mirrors": [
-        "skills/finishing-a-development-branch/SKILL.md",
-        ".claude/skills/finishing-a-development-branch/SKILL.md",
-        ".gemini/skills/finishing-a-development-branch/SKILL.md",
-        ".agents/skills/finishing-a-development-branch/SKILL.md",
-        ".codex/skills/finishing-a-development-branch/SKILL.md",
-        ".hermes/skills/finishing-a-development-branch/SKILL.md"
       ]
     },
     {
@@ -1149,7 +998,7 @@
       "name": "security-scan",
       "scope": "root",
       "capability": "security-scan",
-      "content_hash": "6a70cb5e596dec68",
+      "content_hash": "148f23b17b4b2377",
       "version": "1.3.0",
       "mirrors": [
         "skills/security-scan/SKILL.md",
@@ -1197,24 +1046,6 @@
       ]
     },
     {
-      "id": "skill:root/source-command-celebrate",
-      "type": "skill",
-      "layer": "L3",
-      "name": "source-command-celebrate",
-      "scope": "root",
-      "capability": "source-command-celebrate",
-      "content_hash": "5fda46d8216721cf",
-      "version": "1.0.0",
-      "mirrors": [
-        "skills/source-command-celebrate/SKILL.md",
-        ".claude/skills/source-command-celebrate/SKILL.md",
-        ".gemini/skills/source-command-celebrate/SKILL.md",
-        ".agents/skills/source-command-celebrate/SKILL.md",
-        ".codex/skills/source-command-celebrate/SKILL.md",
-        ".hermes/skills/source-command-celebrate/SKILL.md"
-      ]
-    },
-    {
       "id": "skill:root/source-command-commit-push-pr",
       "type": "skill",
       "layer": "L3",
@@ -1230,24 +1061,6 @@
         ".agents/skills/source-command-commit-push-pr/SKILL.md",
         ".codex/skills/source-command-commit-push-pr/SKILL.md",
         ".hermes/skills/source-command-commit-push-pr/SKILL.md"
-      ]
-    },
-    {
-      "id": "skill:root/standup-synthesizer",
-      "type": "skill",
-      "layer": "L3",
-      "name": "standup-synthesizer",
-      "scope": "root",
-      "capability": "standup-synthesizer",
-      "content_hash": "78faf9d2096937e5",
-      "version": "1.1.0",
-      "mirrors": [
-        "skills/standup-synthesizer/SKILL.md",
-        ".claude/skills/standup-synthesizer/SKILL.md",
-        ".gemini/skills/standup-synthesizer/SKILL.md",
-        ".agents/skills/standup-synthesizer/SKILL.md",
-        ".codex/skills/standup-synthesizer/SKILL.md",
-        ".hermes/skills/standup-synthesizer/SKILL.md"
       ]
     },
     {
@@ -1341,24 +1154,6 @@
       ]
     },
     {
-      "id": "skill:root/update-bun-packages",
-      "type": "skill",
-      "layer": "L3",
-      "name": "update-bun-packages",
-      "scope": "root",
-      "capability": "update-bun-packages",
-      "content_hash": "d051c963862b0514",
-      "version": "1.3.1",
-      "mirrors": [
-        "skills/update-bun-packages/SKILL.md",
-        ".claude/skills/update-bun-packages/SKILL.md",
-        ".gemini/skills/update-bun-packages/SKILL.md",
-        ".agents/skills/update-bun-packages/SKILL.md",
-        ".codex/skills/update-bun-packages/SKILL.md",
-        ".hermes/skills/update-bun-packages/SKILL.md"
-      ]
-    },
-    {
       "id": "skill:root/zod-contract-gate",
       "type": "skill",
       "layer": "L3",
@@ -1375,19 +1170,27 @@
         ".codex/skills/zod-contract-gate/SKILL.md",
         ".hermes/skills/zod-contract-gate/SKILL.md"
       ]
-    },
-    {
-      "id": "stage.co-abap.S1",
-      "type": "stage",
-      "layer": "L3"
-    },
-    {
-      "id": "stage.co-abap.S2",
-      "type": "stage",
-      "layer": "L3"
     }
   ],
   "edges": [
+    {
+      "type": "references",
+      "from": "adr:0003",
+      "to": "skill:root/project-review",
+      "source": "prose"
+    },
+    {
+      "type": "references",
+      "from": "adr:0003",
+      "to": "skill:root/sync",
+      "source": "prose"
+    },
+    {
+      "type": "references",
+      "from": "adr:0003",
+      "to": "skill:root/team-builder",
+      "source": "prose"
+    },
     {
       "type": "references",
       "from": "agent:root/automation-engineer",
@@ -1635,364 +1438,6 @@
       "source": "workflow-doc"
     },
     {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.custom-dev-delivery",
-      "to": "agent:root/code-writer",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.custom-dev-delivery",
-      "to": "agent:root/fiori-developer",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.custom-dev-delivery",
-      "to": "agent:root/form-expert",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.custom-dev-delivery",
-      "to": "agent:root/gui-scripter",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.custom-dev-delivery",
-      "to": "agent:root/sap-investigator",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.custom-dev-delivery",
-      "to": "agent:root/test-runner",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "produces",
-      "from": "procedure.co-abap.custom-dev-delivery",
-      "to": "output_type.implementation_package",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.custom-dev-delivery",
-      "to": "skill:root/abap-code-review",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "follows",
-      "from": "procedure.co-abap.custom-dev-delivery",
-      "to": "skill:root/abap-dev",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.custom-dev-delivery",
-      "to": "skill:root/abap-dev",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "in_stage",
-      "from": "procedure.co-abap.custom-dev-delivery",
-      "to": "stage.co-abap.S2",
-      "source": "process_schema"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "agent:root/architect",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "agent:root/co-analyst",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "agent:root/fi-analyst",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "agent:root/le-analyst",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "agent:root/mm-analyst",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "agent:root/pp-analyst",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "agent:root/read-only-analyst",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "agent:root/schema-inspector",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "agent:root/sd-analyst",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "produces",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "output_type.functional_requirement",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "enables",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "procedure.co-abap.solution-blueprint",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "skill:root/abap-dev",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "skill:root/dump-monitor",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "skill:root/research-analysis",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "skill:root/sap-co",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "skill:root/sap-fi",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "skill:root/sap-le",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "skill:root/sap-mm",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "skill:root/sap-pp",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "skill:root/sap-sd",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "in_stage",
-      "from": "procedure.co-abap.requirements-analysis",
-      "to": "stage.co-abap.S1",
-      "source": "process_schema"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.security-closeout-review",
-      "to": "agent:root/security-monitor",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "produces",
-      "from": "procedure.co-abap.security-closeout-review",
-      "to": "output_type.review_findings",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "follows",
-      "from": "procedure.co-abap.security-closeout-review",
-      "to": "procedure.co-abap.transport-release",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.security-closeout-review",
-      "to": "skill:root/abap-code-review",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "in_stage",
-      "from": "procedure.co-abap.security-closeout-review",
-      "to": "stage.co-abap.S2",
-      "source": "process_schema"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.security-readiness-baseline",
-      "to": "agent:root/security-monitor",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "produces",
-      "from": "procedure.co-abap.security-readiness-baseline",
-      "to": "output_type.review_findings",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "enables",
-      "from": "procedure.co-abap.security-readiness-baseline",
-      "to": "procedure.co-abap.requirements-analysis",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.security-readiness-baseline",
-      "to": "skill:root/abap-code-review",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "in_stage",
-      "from": "procedure.co-abap.security-readiness-baseline",
-      "to": "stage.co-abap.S1",
-      "source": "process_schema"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.solution-blueprint",
-      "to": "agent:root/architect",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.solution-blueprint",
-      "to": "agent:root/dba",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.solution-blueprint",
-      "to": "agent:root/interface-expert",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "produces",
-      "from": "procedure.co-abap.solution-blueprint",
-      "to": "output_type.solution_blueprint",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "enables",
-      "from": "procedure.co-abap.solution-blueprint",
-      "to": "procedure.co-abap.custom-dev-delivery",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "follows",
-      "from": "procedure.co-abap.solution-blueprint",
-      "to": "procedure.co-abap.requirements-analysis",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.solution-blueprint",
-      "to": "skill:root/abap-dev",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "in_stage",
-      "from": "procedure.co-abap.solution-blueprint",
-      "to": "stage.co-abap.S1",
-      "source": "process_schema"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.transport-release",
-      "to": "agent:root/devops-admin",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "step_by_agent",
-      "from": "procedure.co-abap.transport-release",
-      "to": "agent:root/test-runner",
-      "source": "procedure_schema",
-      "actor_type": "agent"
-    },
-    {
-      "type": "produces",
-      "from": "procedure.co-abap.transport-release",
-      "to": "output_type.transport_plan",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "follows",
-      "from": "procedure.co-abap.transport-release",
-      "to": "procedure.co-abap.custom-dev-delivery",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "step_uses_skill",
-      "from": "procedure.co-abap.transport-release",
-      "to": "skill:root/abap-dev",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "in_stage",
-      "from": "procedure.co-abap.transport-release",
-      "to": "stage.co-abap.S2",
-      "source": "process_schema"
-    },
-    {
       "type": "used_by",
       "from": "skill:root/abap-code-review",
       "to": "agent:root/code-writer",
@@ -2013,12 +1458,6 @@
         "field": "required_skills",
         "index": 0
       }
-    },
-    {
-      "type": "produces",
-      "from": "skill:root/abap-code-review",
-      "to": "output_type.review_findings",
-      "source": "procedure_schema"
     },
     {
       "type": "phase",
@@ -2110,60 +1549,6 @@
         "field": "required_skills",
         "index": 1
       }
-    },
-    {
-      "type": "produces",
-      "from": "skill:root/abap-dev",
-      "to": "output_type.acceptance_report",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "produces",
-      "from": "skill:root/abap-dev",
-      "to": "output_type.automation_scripts",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "produces",
-      "from": "skill:root/abap-dev",
-      "to": "output_type.data_layer_design",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "produces",
-      "from": "skill:root/abap-dev",
-      "to": "output_type.data_model_report",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "produces",
-      "from": "skill:root/abap-dev",
-      "to": "output_type.form_outputs",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "produces",
-      "from": "skill:root/abap-dev",
-      "to": "output_type.interface_design",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "produces",
-      "from": "skill:root/abap-dev",
-      "to": "output_type.technical_analysis",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "produces",
-      "from": "skill:root/abap-dev",
-      "to": "output_type.test_report",
-      "source": "procedure_schema"
-    },
-    {
-      "type": "produces",
-      "from": "skill:root/abap-dev",
-      "to": "output_type.ui_enhancement",
-      "source": "procedure_schema"
     },
     {
       "type": "phase",
@@ -2344,12 +1729,6 @@
       }
     },
     {
-      "type": "references",
-      "from": "skill:root/delegate-to-hub",
-      "to": "skill:root/sync",
-      "source": "prose"
-    },
-    {
       "type": "used_by",
       "from": "skill:root/design-foundation",
       "to": "agent:root/design-system-lead",
@@ -2469,12 +1848,6 @@
         "field": "required_skills",
         "index": 0
       }
-    },
-    {
-      "type": "produces",
-      "from": "skill:root/dump-monitor",
-      "to": "output_type.system_state_report",
-      "source": "procedure_schema"
     },
     {
       "type": "phase",
@@ -2854,12 +2227,6 @@
       "source": "skill_manifest"
     },
     {
-      "type": "produces",
-      "from": "skill:root/research-analysis",
-      "to": "output_type.feasibility_findings",
-      "source": "procedure_schema"
-    },
-    {
       "type": "enables",
       "from": "skill:root/research-analysis",
       "to": "skill:root/documentation-writing",
@@ -2902,12 +2269,6 @@
         "field": "required_skills",
         "index": 6
       }
-    },
-    {
-      "type": "produces",
-      "from": "skill:root/sap-co",
-      "to": "output_type.module_impact_notes",
-      "source": "procedure_schema"
     },
     {
       "type": "phase",
@@ -3036,12 +2397,6 @@
         "field": "required_skills",
         "index": 0
       }
-    },
-    {
-      "type": "produces",
-      "from": "skill:root/sap-fi",
-      "to": "output_type.module_impact_notes",
-      "source": "procedure_schema"
     },
     {
       "type": "phase",
@@ -3184,12 +2539,6 @@
       }
     },
     {
-      "type": "produces",
-      "from": "skill:root/sap-le",
-      "to": "output_type.module_impact_notes",
-      "source": "procedure_schema"
-    },
-    {
       "type": "phase",
       "from": "skill:root/sap-le",
       "to": "phase:root/1",
@@ -3292,12 +2641,6 @@
         "field": "required_skills",
         "index": 0
       }
-    },
-    {
-      "type": "produces",
-      "from": "skill:root/sap-mm",
-      "to": "output_type.module_impact_notes",
-      "source": "procedure_schema"
     },
     {
       "type": "phase",
@@ -3404,12 +2747,6 @@
       }
     },
     {
-      "type": "produces",
-      "from": "skill:root/sap-pp",
-      "to": "output_type.module_impact_notes",
-      "source": "procedure_schema"
-    },
-    {
       "type": "phase",
       "from": "skill:root/sap-pp",
       "to": "phase:root/1",
@@ -3514,12 +2851,6 @@
       }
     },
     {
-      "type": "produces",
-      "from": "skill:root/sap-sd",
-      "to": "output_type.module_impact_notes",
-      "source": "procedure_schema"
-    },
-    {
       "type": "phase",
       "from": "skill:root/sap-sd",
       "to": "phase:root/1",
@@ -3584,12 +2915,6 @@
       }
     },
     {
-      "type": "references",
-      "from": "skill:root/security-scan",
-      "to": "skill:root/update-bun-packages",
-      "source": "prose"
-    },
-    {
       "type": "follows",
       "from": "skill:root/service-design",
       "to": "skill:root/accessibility-audit",
@@ -3639,12 +2964,6 @@
         "field": "relates_to",
         "index": 0
       }
-    },
-    {
-      "type": "phase",
-      "from": "skill:root/source-command-celebrate",
-      "to": "phase:root/6",
-      "source": "skill_manifest"
     },
     {
       "type": "used_by",

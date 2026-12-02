@@ -46,8 +46,8 @@ numbering schemes are not 1:1 — see the mapping table below.
 ## Phase Numbering Map (Orchestration Steps ↔ Agent Phases)
 
 The orchestration workflow above uses **steps 1-6**; individual agent definitions use **phases
-1-5** (plus occasional phase 6 for late-stage skills). Governance stages (`process/stages.yaml`)
-host the procedures for each span. The mapping is:
+1-5** (plus occasional phase 6 for late-stage skills). Stage definitions are
+no longer carried by the plugin, so the Process Stage column is informational only. The mapping is:
 
 | Orchestration Step | Agent Phase | Process Stage | Scope |
 |--------------------|:-----------:|:-------------:|-------|
