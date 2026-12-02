@@ -1,16 +1,16 @@
 # Design: Dependabot configuration for co-abap-plugin
 
-> **Status: on hold.** Implementation deferred to the outcome of upstream request U-20261202-001 (ai_workspace owns fleet-wide Dependabot configuration).
+> **Status: implemented.** `.github/dependabot.yml` landed through PR #116 (commits 5491783 and merge 4365204), made by the maintainer, not by an agent. Checked on 2026-12-03: `git show origin/main:.github/dependabot.yml` equals the three entries in §2 (bun `/`, bun `/scripts`, github-actions `/`, all weekly).
 
 - **Spec ID**: 2026-12-02-dependabot-config-design
 - **Date**: 2026-12-02
-- **Status**: approved (2026-12-02; the user approved the scope in chat before this design was written). On hold since 2026-12-02: the user decided that Dependabot configuration is handled centrally in ai_workspace (see §6). The spec registry has no on-hold status, so the registry entry stays `approved`.
+- **Status**: implemented (2026-12-03). Approved 2026-12-02 (the user approved the scope in chat before this design was written); on hold the same day pending upstream request U-20261202-001; then implemented by the maintainer via PR #116.
 - **Author role**: architect (Design Gate Row 0)
-- **Scope** (on hold, see §4 and §6): add one file, `.github/dependabot.yml`. No workflow, waiver, or manifest changes in this task.
+- **Scope**: add one file, `.github/dependabot.yml`. No workflow, waiver, or manifest changes in this task.
 
 ## 1. Problem
 
-co-abap-plugin has no `.github/dependabot.yml`. Nothing proposes dependency or GitHub Actions updates.
+At design time, co-abap-plugin had no `.github/dependabot.yml`. Nothing proposes dependency or GitHub Actions updates.
 
 Fleet check under `Projects/` (2026-12-02):
 
@@ -76,15 +76,21 @@ Add the file only when a DEC decides on a real waiver. At that point, copy co-pr
 
 ### 3.2 Auto-merge on approval (risk, no change in this task)
 
-`auto-merge.yml` runs on `pull_request_review` events. It squash-merges the PR whenever the review state is `approved`. It does not check CI status and does not check who opened the PR.
+`auto-merge.yml` (changed by PR #112) runs on `pull_request_review` (submitted) and on completed `CI` workflow runs. It squash-merges a PR only when all of these hold:
 
-**Risk R1.** Approving a Dependabot PR merges it at once, even if CI is still running or has failed. The only exception is if branch protection requires status checks. Whether this repo's branch protection does that is not verified here.
+- an APPROVED review exists (latest state per reviewer) and no reviewer has an outstanding CHANGES_REQUESTED;
+- every check run on the head SHA is `success`, `neutral`, or `skipped`, and at least one check run is present (it fails closed when CI has not reported);
+- the combined commit status is green, if any statuses exist;
+- `mergeable_state` is `clean`;
+- the PR is open, not a draft, not from a fork, and its head SHA still matches the event SHA.
+
+**Risk R1 (revised).** Approving a Dependabot PR still merges it immediately once those conditions hold. The workflow does not check who opened the PR, so approval remains the merge action.
 
 **Reviewer notes for every Dependabot PR:**
 
-- Approve only after all CI jobs are green and the §3.3 checklist is done. Approval is the merge action.
+- Approve only after reading the diff and the changelog, especially for major version bumps. Approval is the merge action once CI is green.
 - Agents must never submit an approving review on a Dependabot PR.
-- Changing `auto-merge.yml`, for example to skip `dependabot[bot]` PRs or to require green checks, is out of scope. It is listed as follow-up FU-3.
+- Skipping `dependabot[bot]` PRs in `auto-merge.yml` is out of scope. It is listed as follow-up FU-3.
 
 ### 3.3 SAP integrity manifest and `package.json` bumps
 
@@ -116,9 +122,9 @@ The header of `scripts/sap-integrity.ts` adds two facts:
 
 **UNVERIFIED: is `scripts/package.json` hashed?** The investigator finding names only the root `package.json`. Checklist step 4's `verify` call shows whether a `/scripts` bump also breaks the manifest. Run it after the first `/scripts` Dependabot merge too.
 
-### 3.4 Dependabot support for `bun.lock` (UNVERIFIED)
+### 3.4 Dependabot support for `bun.lock` (VERIFIED, see §7)
 
-The `bun` ecosystem's support for the text `bun.lock` format is taken from fleet practice: seven projects use the same entry. It was not verified against GitHub documentation or a real Dependabot run for this repo.
+The `bun` ecosystem's support for the text `bun.lock` format was first taken from fleet practice. It is now verified by real Dependabot PRs for this repo (§7).
 
 **Verification step.** The first Dependabot PR for each `bun` entry must do three things:
 
@@ -128,41 +134,30 @@ The `bun` ecosystem's support for the text `bun.lock` format is taken from fleet
 
 If any of these fails, remove the failing entry and report the problem as an upstream request.
 
-## 4. Branching (Sequential Branch Dependency Rule)
+## 4. Branching (historical; superseded because the maintainer landed the file via #116)
 
-PR #111 (`pr/20261202-plugin-slimming`) is still open. `dev-sync.ts` touches shared files on every run: `CHANGELOG.md`, `VERSION_MANIFEST`, and generated indexes.
+This analysis was written while PR #111 (`pr/20261202-plugin-slimming`) was open. It is kept as context only.
 
 **Finding.** `scripts/dev-sync.ts` (v1.59.0) has **no base-branch option**.
 
 - The flags it parses are `--require-current-main`, `--conclude-merge`, `--honor-staged`, `--body-file`, `--spec-exempt`, `--scoped-staging`, `--warn-staging`, `--allow-generated-only`, and `--stage`.
-- Every `gh pr create` call (lines 3594-3628) omits `--base`, so each PR targets the repository's default branch, `main`.
-- The PR title is derived from the `origin/main...HEAD` diff.
-- `skills/sync/SKILL.md` documents branches as created from `main` and names no base option.
+- Every `gh pr create` call omits `--base`, so each PR targets `main`.
+- A branch stacked on an unmerged PR would carry that PR's original commits after its squash merge, which brings back the shared-file conflicts the Sequential Branch Dependency Rule exists to prevent.
 
-**Effect of stacking.** A branch stacked on `pr/20261202-plugin-slimming` would open a PR to `main` that also contains PR #111's commits. Retargeting the PR by hand with `gh pr edit --base` was considered and rejected. `auto-merge.yml` squash-merges, so after #111 merges, the stacked branch would still carry #111's original commits, not the squash commit. That brings back the shared-file conflicts this rule exists to prevent.
-
-**Decision: on hold.** The local implementation does not proceed unless the outcome of upstream request U-20261202-001 says projects must add the config locally (§6). If it does, these parts of this design remain the starting point:
-
-- the proposed three-entry config in §2
-- the waivers recommendation in §3.1 (leave the file absent)
-- `package.json` Option A with the 5-step checklist in §3.3
-- auto-merge risk R1 in §3.2
-
-In that case the branching analysis above still applies. Create the branch from an up-to-date `origin/main` only after PR #111 has merged, then run `/sync`.
+**Outcome.** The implementation is done: the maintainer added `.github/dependabot.yml` via #116. The design parts that still apply are the three-entry config in §2, the waivers recommendation in §3.1 (leave the file absent), `package.json` Option A with the 5-step checklist in §3.3, and the auto-merge risk in §3.2.
 
 ## 5. Verification
 
-These checks apply only if the local implementation is unblocked (§4, §6).
-
-1. `.github/dependabot.yml` matches §2 exactly. `diff` against `co-develop/.github/dependabot.yml` shows only the added `/scripts` entry.
-2. The YAML parses. GitHub's Dependabot tab shows three update configurations with no config error after merge.
-3. The first PR per entry meets §3.4.
-4. The first root `package.json` PR follows the §3.3 checklist, and `verify` passes after the re-sign.
+1. **Done (2026-12-03).** `.github/dependabot.yml` on `origin/main` matches §2 exactly.
+2. Not re-checked here: the Dependabot tab showing three update configurations without a config error.
+3. **Done for the `bun` entries (see "First observed Dependabot PRs").** The first PRs per entry updated the matching lock file.
+4. Open: the first root `package.json` Dependabot PR to be merged must follow the §3.3 checklist, and `verify` must pass after the re-sign.
 
 ## 6. Relation to upstream request
 
-- **Ticket**: U-20261202-001 (layer L1). Status at filing: backlog/inbox. It is flagged for human review, because the client identity was untrusted and the `.github` paths are not template-managed.
-- **Owner**: ai_workspace owns fleet-wide Dependabot configuration. This design waits for its outcome.
+- **Ticket**: U-20261202-001 (layer L1). Flagged for human review, because the client identity was untrusted and the `.github` paths are not template-managed.
+- **Status**: the local file now exists via #116. The request stays open for the fleet-wide and template question: 10 of 17 projects had no config.
+- **Local patch rule**: no `LOCAL-PATCH` marker is required, because `.github/dependabot.yml` is not template-managed.
 
 Facts the request carries:
 
@@ -173,19 +168,26 @@ Facts the request carries:
 | co-security is a variant with a third `bun` entry | §1 |
 | The templates ship no Dependabot config | §1 |
 | `scripts/package.json` (and `scripts/bun.lock`) has no update or CI audit coverage | §1 |
-| Auto-merge on approval does not check CI or the PR author (risk R1) | §3.2 |
+| Auto-merge on approval merges a Dependabot PR once approved and green (risk R1) | §3.2 |
 | A merged root `package.json` bump forces an integrity re-sign on each maintainer machine | §3.3 |
-| Dependabot support for the text `bun.lock` format is unverified | §3.4 |
 
-**Local patch rule.** If a local patch is ever made, for example because the outcome tells projects to add the file themselves, the patched file must carry the marker `LOCAL-PATCH(upstream-request: U-20261202-001)` as a comment.
+## 7. First observed Dependabot PRs
 
-## 7. Follow-ups
+On 2026-12-03 these Dependabot PRs were open (`gh pr list --state open --author app/dependabot`): #117 (@types/node 20.19.43 -> 26.6.11, root), #119 (typescript 5.9.3 -> 7.0.2, root), #120 (@types/node 20.19.43 -> 26.6.11 in `/scripts`), #121 (typescript 5.9.3 -> 7.0.2 in `/scripts`), #122 (actions/github-script 7.1.0 -> 9.0.0), #123 (actions/checkout 4.2.2 -> 7.0.1). All are major version jumps.
+
+Files changed (`gh pr diff <n> --name-only`): #117 and #119 change `bun.lock` and `package.json`; #120 and #121 change `scripts/bun.lock` and `scripts/package.json`; #122 changes `.github/workflows/auto-merge.yml`; #123 changes `.github/workflows/ci.yml`.
+
+**bun.lock support: VERIFIED** for both `bun` entries, because the PRs update the lock file together with its `package.json`. Not checked here: whether `bun install --frozen-lockfile` passes on those PRs.
+
+**Still UNVERIFIED:** whether the SAP integrity manifest covers `scripts/package.json` (`sap-action-lib.ts` was not read).
+
+## 8. Follow-ups
 
 | ID | Follow-up |
 |----|-----------|
-| FU-1 | **Conditional on the U-20261202-001 outcome.** Only if a local `.github/dependabot.yml` is added: add it to the F1 backport allowlist (`plugin-slimming-design.md` §12 and §14.3, ADR-0003 (c)) as **plugin-owned**, so template upgrades and backports neither drop it nor overwrite it. Not needed if ai_workspace delivers the file centrally. |
-| FU-2 | **Filed as U-20261202-001** (2026-12-02, see §6). `templates/common` ships no Dependabot config, and 10 of 17 projects have none. Proposal: ship the fleet standard from `templates/common/.github/`. |
-| FU-3 | Optional: make `auto-merge.yml` require green checks or exclude `dependabot[bot]` (§3.2). Needs its own design. |
+| FU-1 | Now applicable (the file exists): add `.github/dependabot.yml` to the F1 backport allowlist (`plugin-slimming-design.md` §12 and §14.3, ADR-0003 (c)) as **plugin-owned**, so template upgrades and backports neither drop it nor overwrite it. |
+| FU-2 | **Filed as U-20261202-001** (2026-12-02, see §6); stays open for the fleet-wide and template question. |
+| FU-3 | Optional: make `auto-merge.yml` skip `dependabot[bot]` PRs (§3.2). Needs its own design. |
 | FU-4 | Optional: extend CI `dependency-audit` to cover `scripts/bun.lock` (§1). Needs its own design. |
 
 Note: `plugin-slimming-design.md` §14.4 removes `docs/designs/` in the last slimming batch. If that happens, this spec stays traceable through its registry ID.
