@@ -29,12 +29,6 @@
     "sap-docs": {
       "type": "http",
       "url": "https://mcp-sap-docs.marianzeis.de/mcp"
-    },
-    "trail": {
-      "command": "trail",
-      "args": [
-        "mcp"
-      ]
     }
   },
   "note": "Single Source of Truth for MCP configuration. plugin.json uses userConfig for marketplace installs."
