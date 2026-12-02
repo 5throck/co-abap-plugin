@@ -17,14 +17,12 @@
 | `root/api-documentation` | L3 | 1.0.2 | — | — | — | — | — |
 | `root/ci-triage` | L3 | 0.2.1 | root/automation-engineer | — | — | — | — |
 | `root/decision-record` | L3 | 1.2.0 | — | — | root/documentation-writing (composes_with), root/evidence-ledger (composes_with) | — | — |
-| `root/delegate-to-hub` | L3 | 1.0.1 | — | — | — | — | — |
 | `root/design-foundation` | L3 | 1.1.1 | root/design-system-lead | — | root/accessibility-audit (composes_with), root/token-usage-lint (composes_with), root/ui-ux-design-intelligence (enables) | — | — |
 | `root/desktop-app-fallback` | L3 | 1.0.1 | root/code-writer, root/test-runner | root/phase 3, root/phase 4 | — | — | — |
 | `root/documentation-writing` | L3 | 1.0.3 | — | — | root/team-builder (composes_with) | — | — |
 | `root/dump-monitor` | L3 | 1.0.1 | root/devops-admin | root/phase 1, root/phase 6 | root/abap-dev (follows), root/research-analysis (composes_with), root/sap-co (composes_with), root/sap-fi (composes_with), root/sap-le (composes_with), root/sap-mm (composes_with), root/sap-sd (composes_with) | — | — |
 | `root/evidence-ledger` | L3 | 1.2.0 | — | — | root/decision-record (composes_with), root/documentation-writing (follows), root/research-analysis (follows) | — | — |
 | `root/explain-me` | L3 | 1.0.1 | — | — | — | — | — |
-| `root/finishing-a-development-branch` | L3 | 1.1.1 | — | — | — | — | — |
 | `root/gateguard` | L3 | 1.0.2 | root/automation-engineer | — | — | — | — |
 | `root/handbook` | L3 | 0.6.2 | — | — | — | — | — |
 | `root/handbook-sync-audit` | L3 | 1.0.5 | — | — | — | — | — |
@@ -49,15 +47,12 @@
 | `root/security-scan` | L3 | 1.3.0 | — | — | — | — | — |
 | `root/service-design` | L3 | 1.1.0 | — | — | root/accessibility-audit (follows), root/token-usage-lint (follows), root/ui-ux-design-intelligence (follows) | — | — |
 | `root/skill-lifecycle-manager` | L3 | 1.5.2 | — | — | root/script-lifecycle-manager (composes_with) | — | — |
-| `root/source-command-celebrate` | L3 | 1.0.0 | — | root/phase 6 | — | — | — |
 | `root/source-command-commit-push-pr` | L3 | 1.0.3 | — | — | — | — | — |
-| `root/standup-synthesizer` | L3 | 1.1.0 | — | — | — | — | — |
 | `root/sync` | L3 | 1.11.0 | root/automation-engineer | — | — | — | — |
 | `root/team-builder` | L3 | 1.2.0 | — | — | — | — | — |
 | `root/token-usage-lint` | L3 | 1.1.0 | — | — | root/ui-ux-design-intelligence (follows) | — | — |
 | `root/translate` | L3 | 1.0.3 | — | — | root/documentation-writing (composes_with) | — | — |
 | `root/ui-ux-design-intelligence` | L3 | 1.0.1 | — | — | root/documentation-writing (follows) | — | — |
-| `root/update-bun-packages` | L3 | 1.3.1 | — | — | — | — | — |
 | `root/zod-contract-gate` | L3 | 1.0.3 | root/contract-gate-engineer | — | — | — | — |
 
 ## Lifecycle Phase Grouping
@@ -68,7 +63,7 @@ Skills used in specific lifecycle phases (from `variant.json` `skill_manifest`);
 - **root/phase 2**: root/abap-dev, root/performance-tuning, root/sap-co, root/sap-fi, root/sap-le, root/sap-mm, root/sap-pp, root/sap-sd
 - **root/phase 3**: root/abap-code-review, root/abap-dev, root/desktop-app-fallback, root/post-write-chain
 - **root/phase 4**: root/abap-code-review, root/abap-dev, root/desktop-app-fallback, root/performance-tuning, root/post-write-chain
-- **root/phase 6**: root/dump-monitor, root/source-command-celebrate
+- **root/phase 6**: root/dump-monitor
 
 ## Edge Types
 
@@ -99,8 +94,8 @@ Catalog table above — not skill references and not yet resolved as graph edges
 
 | Document | Type | Cites skills | References | Supersedes |
 |----------|------|--------------|------------|------------|
-| `adr:0001` | adr | — | — | — |
 | `adr:0002` | adr | — | — | — |
+| `adr:0003` | adr | — | root/project-review, root/sync, root/team-builder | — |
 | `doc:AGENTS.md` | doc | `root/agent-lifecycle-manager`, `root/decision-record`, `root/evidence-ledger`, `root/explain-me`, `root/handbook`, `root/handbook-sync-audit`, `root/i18n-audit`, `root/i18n-formatting`, `root/i18n-layout`, `root/i18n-locale-config`, `root/meeting-facilitation`, `root/project-review`, `root/security-scan`, `root/skill-lifecycle-manager`, `root/sync` | — | — |
 | `doc:CLAUDE.md` | doc | `root/abap-dev`, `root/desktop-app-fallback`, `root/meeting-facilitation`, `root/post-write-chain` | — | — |
 | `doc:CODEX.md` | doc | `root/meeting-facilitation` | — | — |
@@ -114,24 +109,21 @@ None — every capability has a single content hash.
 
 | Type | Count | Nodes |
 |------|-------|-------|
-| adr | 2 | (expected until docs `references` edges are mined) |
-| skill | 6 | root/api-documentation, root/finishing-a-development-branch, root/platform-command-lifecycle-manager, root/platform-skill-lifecycle-manager, root/source-command-commit-push-pr, root/standup-synthesizer |
+| adr | 1 | (expected until docs `references` edges are mined) |
+| agent | 7 | root/fiori-developer, root/form-expert, root/gui-scripter, root/interface-expert, root/read-only-analyst, root/schema-inspector, root/security-monitor |
+| skill | 4 | root/api-documentation, root/platform-command-lifecycle-manager, root/platform-skill-lifecycle-manager, root/source-command-commit-push-pr |
 
 ## Skills Without `used_by` (G6)
 
-27 skill nodes have no `used_by` edge (no agent `required_skills` / manifest `used_by_agents` entry).
+22 skill nodes have no `used_by` edge (no agent `required_skills` / manifest `used_by_agents` entry).
 
 ### Suggested `required_by` agents (E4, report-only)
 
-Inferred from procedure steps that cite the skill and are owned via `step_by_agent`. This report never edits SKILL.md.
-
-| Skill | Suggested agents (via procedures) |
-|-------|-----------------------------------|
-| `root/research-analysis` | root/architect (co-abap.requirements-analysis) |
+No suggestions: no procedure step pairs one of these skills with an owning agent.
 
 ## Skill Usage (E3)
 
-Joined from memory `## Skills Used` sections (names resolve via capability); reference date = newest memory log (2026-11-30), window 90 days. Skill nodes with usage: 0.
+Joined from memory `## Skills Used` sections (names resolve via capability); reference date = newest memory log (2026-12-02), window 90 days. Skill nodes with usage: 0.
 
 - **used-but-unlinked** (usage > 0, no `used_by`) (0): —
-- **unused** (0 sessions in 90 days) (49): root/abap-code-review, root/abap-dev, root/accessibility-audit, root/agent-lifecycle-manager, root/api-documentation, root/ci-triage, root/decision-record, root/delegate-to-hub, root/design-foundation, root/desktop-app-fallback, root/documentation-writing, root/dump-monitor, root/evidence-ledger, root/explain-me, root/finishing-a-development-branch, root/gateguard, root/handbook, root/handbook-sync-audit, root/i18n-audit, root/i18n-formatting, root/i18n-layout, root/i18n-locale-config, root/meeting-facilitation, root/performance-tuning, root/platform-command-lifecycle-manager, root/platform-skill-lifecycle-manager, root/post-write-chain, root/project-review, root/research-analysis, root/sap-co, root/sap-fi, root/sap-le, root/sap-mm, root/sap-pp, root/sap-sd, root/script-lifecycle-manager, root/security-scan, root/service-design, root/skill-lifecycle-manager, root/source-command-celebrate … and 9 more
+- **unused** (0 sessions in 90 days) (44): root/abap-code-review, root/abap-dev, root/accessibility-audit, root/agent-lifecycle-manager, root/api-documentation, root/ci-triage, root/decision-record, root/design-foundation, root/desktop-app-fallback, root/documentation-writing, root/dump-monitor, root/evidence-ledger, root/explain-me, root/gateguard, root/handbook, root/handbook-sync-audit, root/i18n-audit, root/i18n-formatting, root/i18n-layout, root/i18n-locale-config, root/meeting-facilitation, root/performance-tuning, root/platform-command-lifecycle-manager, root/platform-skill-lifecycle-manager, root/post-write-chain, root/project-review, root/research-analysis, root/sap-co, root/sap-fi, root/sap-le, root/sap-mm, root/sap-pp, root/sap-sd, root/script-lifecycle-manager, root/security-scan, root/service-design, root/skill-lifecycle-manager, root/source-command-commit-push-pr, root/sync, root/team-builder … and 4 more

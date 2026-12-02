@@ -48,6 +48,10 @@ Thumbs.db
 # Scratch workspace — temp/ is throwaway (not committed)
 scratch/temp/
 
+# Local workspace state recreated by kept tooling (plugin slimming, ADR-0003)
+memory/*.md
+memory/audit/
+
 # Databases
 *.sqlite
 *.db

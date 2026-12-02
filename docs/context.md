@@ -525,7 +525,7 @@ This workspace follows explicit lifecycle management practices for Agents, Skill
 
 ### Procedure Graph
 
-Each template layer owns structured procedures in `procedures/<name>/schema.yaml` (authoring skeleton: `templates/common/procedures/_template/`). Procedures are the canonical source for the workflow graph — validate with `bun scripts/validate-procedures.ts --all`, check coverage with `bun scripts/procedure-coverage.ts` (workspace root — L1 tool, not synced to projects) (gaps become governance tickets via `--tickets`). Never hand-edit procedure-derived graph nodes. Author procedures against `docs/procedure-schema-spec.md`.
+This plugin repository no longer carries a `procedures/` tree (removed in the plugin slimming, ADR-0003); the validator and schema spec are retained for when a procedure tree is reintroduced. Structured procedures live in `procedures/<name>/schema.yaml` (authoring skeleton: `templates/common/procedures/_template/`) and are the canonical source for the workflow graph — validate with `bun scripts/validate-procedures.ts --all`, check coverage with `bun scripts/procedure-coverage.ts` (workspace root — L1 tool, not synced to projects) (gaps become governance tickets via `--tickets`). Never hand-edit procedure-derived graph nodes. Author procedures against `docs/procedure-schema-spec.md`.
 
 ### Common Principles
 
