@@ -301,5 +301,8 @@
   "attribution": {
     "commit": "",
     "pr": ""
+  },
+  "enabledPlugins": {
+    "context-mode@claude-context-mode": true
   }
 }

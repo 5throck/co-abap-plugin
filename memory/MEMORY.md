@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-05](2026-12-05.md) | chore(config): enable context mode plugin |
 | [2026-12-03](2026-12-03.md) | chore(config): sync settings, bump bun-types and js-yaml, record Dependabot design hold |
 | [2026-12-02](2026-12-02.md) | ci(github): require passing checks before auto-merge |
 | [2026-12-01](2026-12-01.md) | chore: workspace sync (1 file) |
