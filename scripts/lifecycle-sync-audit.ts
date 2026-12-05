@@ -29,7 +29,7 @@
  *          governance-hook presence arm (lib/hook-dedupe.ts v1.3.0) — missing and
  *          matcher-mismatch findings report at ERROR level.
  *
- * @version 1.24.0
+ * @version 1.24.1
  * v1.24.0 (2026-11-29, T-20261129-028 — spec
  *          docs/designs/2026-11-29-ticket-store-root-resolution-design.md):
  *          Check X's INTENTIONAL_CROSS_REFS gains `dev-sync:ticket` and
@@ -1889,7 +1889,7 @@ function applyFix(checkAIssues: SyncIssue[]): void {
     // We use a regex to find the row and replace only the version column.
     const escapedName = scriptName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const rowRegex = new RegExp(
-      `(\\|\\s*\`${escapedName}\`\\s*\\|[^|]+\\|\\s*)${registryVersion.replace(/\./g, "\\.")}(\\s*\\|)`,
+      `(\\|\\s*\`${escapedName}\`\\s*\\|[^|]+\\|\\s*)${registryVersion.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\s*\\|)`,
     );
 
     if (rowRegex.test(content)) {
