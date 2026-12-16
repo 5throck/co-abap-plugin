@@ -4,11 +4,12 @@
 
 | Date | Summary |
 |------|---------|
-| [2026-12-05](2026-12-05.md) | chore(config): enable context mode plugin |
-| [2026-12-03](2026-12-03.md) | chore(config): sync settings, bump bun-types and js-yaml, record Dependabot design hold |
-| [2026-12-02](2026-12-02.md) | ci(github): require passing checks before auto-merge |
-| [2026-12-01](2026-12-01.md) | chore: workspace sync (1 file) |
-| [2026-11-30](2026-11-30.md) | chore(upgrade): template 0.10.0 → 0.32.2 wave — no grants, CLAUDE.md s3 conflict preserved per adjudication (owner option a) |
+| [2026-12-17](2026-12-17.md) | fix(hooks): dedupe settings hooks and resolve commands through project dir |
+| 2026-12-05 | chore(config): enable context mode plugin |
+| 2026-12-03 | chore(config): sync settings, bump bun-types and js-yaml, record Dependabot design hold |
+| 2026-12-02 | ci(github): require passing checks before auto-merge |
+| 2026-12-01 | chore: workspace sync (1 file) |
+| 2026-11-30 | chore(upgrade): template 0.10.0 → 0.32.2 wave — no grants, CLAUDE.md s3 conflict preserved per adjudication (owner option a) |
 | 2026-11-12 | chore(trail): migrate graft to trail and remove retired pm-gateway-workflow doc. Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com> |
 | 2026-11-10 | chore(skills): remove stale /meeting command stubs (retired 2026-09-26; workspace-root T-20261109-003) |
 | 2026-10-03 | chore: upgrade template to 0.10.0 |
