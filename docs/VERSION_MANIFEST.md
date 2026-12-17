@@ -1,6 +1,6 @@
 # VERSION_MANIFEST.md
 
-**Generated**: 2026-12-16T22:58:43.063Z
+**Generated**: deterministic (from the committed tree; provenance in git history)
 **Manifest Version**: 1.0
 **Location**: docs/VERSION_MANIFEST.md
 
@@ -9,8 +9,8 @@
 ## Summary
 
 - **Agents**: 24
-- **Skills**: 44
-- **Scripts**: 102 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Skills**: 45
+- **Scripts**: 105 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 19
 
 ---
@@ -56,16 +56,17 @@
 | accessibility-audit | 1.1.2 | active | skills/accessibility-audit/SKILL.md | workspace | accessibility-audit, /accessibility-audit, axe-core audit, wcag accessibility check, wcag 2.1 aa | pm |
 | agent-lifecycle-manager | 1.4.0 | active | skills/agent-lifecycle-manager/SKILL.md | workspace | create agent, new agent, validate agents, agent lifecycle, manage agents, hire agent, fire agent, deprecate agent | pm |
 | api-documentation | 1.0.2 | active | skills/api-documentation/SKILL.md | workspace | api documentation, document api, api reference, developer documentation, rest api docs, graphql docs, sdk documentation | pm |
-| ci-triage | 0.2.1 | active | skills/ci-triage/SKILL.md | workspace | ci failure, triage failure, audit gate failed, scaffold failed, fix the pipeline | pm |
+| ci-triage | 0.2.2 | active | skills/ci-triage/SKILL.md | workspace | ci failure, triage failure, audit gate failed, scaffold failed, fix the pipeline | pm |
 | decision-record | 1.2.0 | active | skills/decision-record/SKILL.md | workspace | decision record, record a gate ruling, go/no-go decision, escalation decision, record a decision | pm |
-| design-foundation | 1.1.1 | active | skills/design-foundation/SKILL.md | workspace | design foundation, design principles, design guide, design tokens setup, design decision record | design-system-lead |
+| design-foundation | 1.2.0 | active | skills/design-foundation/SKILL.md | workspace | design foundation, design principles, design guide, design tokens setup, design decision record | design-system-lead |
 | desktop-app-fallback | 1.0.1 | active | skills/desktop-app-fallback/SKILL.md | workspace | desktop-app-fallback, manual QA, Desktop App | test-runner |
 | documentation-writing | 1.0.3 | active | skills/documentation-writing/SKILL.md | workspace | write documentation, create guide, draft communication, write manual, create tutorial, documentation, technical writing | pm |
 | dump-monitor | 1.0.1 | active | skills/dump-monitor/SKILL.md | workspace | dump-monitor, ListDumps, GetDump, short dump, system health | devops-admin |
 | evidence-ledger | 1.2.0 | active | skills/evidence-ledger/SKILL.md | workspace | evidence ledger, citation ledger, ledger row, claim-to-source trace, supersede a ledger row | pm |
 | explain-me | 1.0.1 | experimental | skills/explain-me/SKILL.md | workspace | /explain-me, /reportme, make a report, create report, explain this topic | pm |
+| fiori-rap-dev | 1.0.0 | active | skills/fiori-rap-dev/SKILL.md | workspace | fiori-rap-dev, Fiori, UI5, RAP, BDEF, SRVD, SRVB, Fiori Elements, OData V4 | fiori-developer |
 | gateguard | 1.0.2 | active | skills/gateguard/SKILL.md | workspace | gateguard, /gateguard, investigate file, check before edit, pre-edit check | pm |
-| handbook | 0.6.2 | active | skills/handbook/SKILL.md | workspace | make handbook, create handbook, build course site, companion handbook, update handbook, handbook sync, handbook maintenance | pm |
+| handbook | 0.8.0 | active | skills/handbook/SKILL.md | workspace | make handbook, create handbook, build course site, companion handbook, update handbook, handbook sync, handbook maintenance | pm |
 | handbook-sync-audit | 1.0.5 | active | skills/handbook-sync-audit/SKILL.md | workspace | audit handbook, handbook parity check, handbook sync audit, textbook drift check | pm |
 | i18n-audit | 1.0.2 | active | skills/i18n-audit/SKILL.md | workspace | i18n audit, locale parity, translation parity, glossary audit, L10N parity | i18n-specialist |
 | i18n-formatting | 1.0.1 | active | skills/i18n-formatting/SKILL.md | workspace | date format, number format, currency format, unit conversion, paper size, korean numerals | i18n-specialist |
@@ -76,7 +77,7 @@
 | platform-command-lifecycle-manager | 1.1.1 | active | skills/platform-command-lifecycle-manager/SKILL.md | workspace | create platform command, new .claude command, new .gemini command, platform command lifecycle, command parity, propagate command | pm |
 | platform-skill-lifecycle-manager | 1.1.1 | active | skills/platform-skill-lifecycle-manager/SKILL.md | workspace | create platform skill, new .claude skill, new .gemini skill, platform skill version, platform skill lifecycle, update platform skill | pm |
 | post-write-chain | 1.3.2 | active | skills/post-write-chain/SKILL.md | workspace | post-write-chain, WriteSource, EditSource, Activate | test-runner |
-| project-review | 1.3.2 | active | skills/project-review/SKILL.md | workspace | project review, review project, audit project, quality review | pm |
+| project-review | 1.3.5 | active | skills/project-review/SKILL.md | workspace | project review, review project, audit project, quality review | pm |
 | research-analysis | 1.0.2 | active | skills/research-analysis/SKILL.md | workspace | research, analyze, investigate, synthesize, evidence gathering, data analysis, literature review | pm |
 | sap-co | 1.0.0 | active | skills/sap-co/SKILL.md | workspace | sap-co, cost center, internal order, CO-PA, cost allocation | co-analyst |
 | sap-fi | 1.0.0 | active | skills/sap-fi/SKILL.md | workspace | sap-fi, journal entry, GL, accounts payable, accounts receivable, financial reporting | fi-analyst |
@@ -89,7 +90,7 @@
 | service-design | 1.1.0 | active | skills/service-design/SKILL.md | workspace | service design, customer journey, service blueprint, touchpoint design, customer experience, service innovation, operational alignment | pm |
 | skill-lifecycle-manager | 1.5.2 | active | skills/skill-lifecycle-manager/SKILL.md | workspace | create skill, new skill, validate skills, skill lifecycle, manage skills, skill request, deprecate skill, remove skill | pm |
 | source-command-commit-push-pr | 1.0.3 | active | skills/source-command-commit-push-pr/SKILL.md | workspace | commit-push-pr, commit and push, create PR | pm |
-| sync | 1.11.0 | active | skills/sync/SKILL.md | workspace | sync, /sync, commit and push, create PR | automation-engineer |
+| sync | 1.13.2 | active | skills/sync/SKILL.md | workspace | sync, /sync, commit and push, create PR | automation-engineer |
 | team-builder | 1.2.0 | active | skills/team-builder/SKILL.md | workspace | build new agent team, create agent team, agent team setup, team builder | pm |
 | token-usage-lint | 1.1.0 | active | skills/token-usage-lint/SKILL.md | workspace | token lint, hardcoded color, design token compliance, raw hex values, hardcoded spacing | pm |
 | translate | 1.0.3 | active | skills/translate/SKILL.md | workspace | translate, translation, Korean translation | pm |
@@ -106,18 +107,18 @@
 |------|---------|----------|--------------|
 | agent-create.ts | 1.0.2 | scripts/agent-create.ts | fs, path |
 | agent-delete.ts | 1.0.2 | scripts/agent-delete.ts | fs, path |
-| agent-lifecycle-audit.ts | 1.10.1 | scripts/agent-lifecycle-audit.ts | child_process, fs, path, process |
+| agent-lifecycle-audit.ts | 1.11.0 | scripts/agent-lifecycle-audit.ts | child_process, fs, path, process |
 | agent-list.ts | 1.1.0 | scripts/agent-list.ts | fs, path |
-| agent-verify.ts | 1.0.2 | scripts/agent-verify.ts | fs, path |
-| apply-handbook-theme.test.ts | 1.0.1 | scripts/tests/apply-handbook-theme.test.ts | bun:test, child_process, fs, os, path |
-| apply-handbook-theme.ts | 1.2.0 | scripts/handbook/apply-handbook-theme.ts | fs, path |
-| archive-memory.ts | 1.2.0 | scripts/archive-memory.ts | fs, path |
-| audit.ts | 2.75.0 | scripts/audit.ts | bun, child_process, crypto, fs, os, path, url |
+| agent-verify.ts | 1.0.3 | scripts/agent-verify.ts | fs, path |
+| apply-handbook-theme.test.ts | 1.1.0 | scripts/tests/apply-handbook-theme.test.ts | bun:test, child_process, fs, os, path |
+| apply-handbook-theme.ts | 1.3.0 | scripts/handbook/apply-handbook-theme.ts | fs, path |
+| archive-memory.ts | 1.3.0 | scripts/archive-memory.ts | fs, path |
+| audit.ts | 2.81.0 | scripts/audit.ts | bun, child_process, crypto, fs, os, path, url |
 | build-search-index.ts | 1.0.0 | scripts/handbook/build-search-index.ts | fs, path |
 | changelog-normalize.ts | 1.0.0 | scripts/changelog-normalize.ts | fs |
 | check-a11y.ts | 1.0.1 | scripts/handbook/check-a11y.ts | path |
 | check-authoring.ts | 1.4.0 | scripts/handbook/check-authoring.ts | fs, path |
-| check-external-links.ts | 1.3.0 | scripts/handbook/check-external-links.ts | http, https, path, url |
+| check-external-links.ts | 1.3.4 | scripts/handbook/check-external-links.ts | http, https, path, url |
 | check-generated-content.ts | 1.0.1 | scripts/handbook/check-generated-content.ts | path |
 | check-i18n-parity.ts | 1.0.1 | scripts/handbook/check-i18n-parity.ts | fs, path |
 | check-labels.ts | 1.0.0 | scripts/handbook/check-labels.ts | path |
@@ -125,35 +126,37 @@
 | check-lint.ts | 1.0.2 | scripts/handbook/check-lint.ts | path |
 | check-search.ts | 2.0.0 | scripts/handbook/check-search.ts | fs, path |
 | check-spell.ts | 1.0.1 | scripts/handbook/check-spell.ts | path |
-| check-structure.test.ts | 1.0.0 | scripts/tests/check-structure.test.ts | bun:test, fs, os, path |
-| check-structure.ts | 1.0.0 | scripts/handbook/check-structure.ts | fs, path |
+| check-structure.test.ts | 1.1.1 | scripts/tests/check-structure.test.ts | bun:test, fs, os, path |
+| check-structure.ts | 1.1.0 | scripts/handbook/check-structure.ts | fs, path |
 | check-symmetry.ts | 1.0.0 | scripts/handbook/check-symmetry.ts | path |
 | check-tables.ts | 1.0.0 | scripts/handbook/check-tables.ts | fs, path |
 | compile-tokens.ts | 1.3.0 | scripts/compile-tokens.ts | fs, path |
-| dependency-audit.ts | 1.2.0 | scripts/dependency-audit.ts | fs, path |
+| dependency-audit.ts | 1.4.1 | scripts/dependency-audit.ts | fs, path |
 | deploy-handbook.ts | 1.1.2 | scripts/handbook/deploy-handbook.ts | child_process, fs, path |
 | deploy-readme-patch.test.ts | 1.0.2 | scripts/tests/deploy-readme-patch.test.ts | bun:test, fs, os, path |
-| design-lint.ts | 2.6.0 | scripts/design-lint.ts | fs, js-yaml, path |
+| design-lint.ts | 2.6.1 | scripts/design-lint.ts | fs, path |
 | detect-backport.ts | 1.0.0 | scripts/detect-backport.ts | child_process, crypto, fs, path |
-| dev-sync.ts | 1.59.0 | scripts/dev-sync.ts | bun, crypto, fs, path |
+| dev-sync.ts | 1.67.1 | scripts/dev-sync.ts | bun, crypto, fs, path |
 | dispatch-parallel.ts | 1.1.0 | scripts/co-abap/dispatch-parallel.ts | N/A |
-| dispatch-parallel.ts | 1.1.1 | scripts/dispatch-parallel.ts | N/A |
+| dispatch-parallel.ts | 1.1.2 | scripts/dispatch-parallel.ts | N/A |
 | dispatch-serial.ts | 1.1.0 | scripts/co-abap/dispatch-serial.ts | N/A |
-| dispatch-serial.ts | 1.1.2 | scripts/dispatch-serial.ts | url |
+| dispatch-serial.ts | 1.2.0 | scripts/dispatch-serial.ts | fs, path, url |
 | dispatch.ts | 1.1.0 | scripts/co-abap/dispatch.ts | N/A |
-| dispatch.ts | 1.1.1 | scripts/dispatch.ts | path |
-| external-deps.ts | 1.1.0 | scripts/external-deps.ts | fs, path |
+| dispatch.ts | 1.2.0 | scripts/dispatch.ts | fs, path |
+| external-deps.ts | 1.2.0 | scripts/external-deps.ts | child_process, fs, path |
 | extract-copycode.ts | 1.0.0 | scripts/handbook/extract-copycode.ts | fs, path |
 | gen-pr-body.ts | 1.2.1 | scripts/gen-pr-body.ts | bun, fs |
-| generate-skill-graph.ts | 2.2.0 | scripts/generate-skill-graph.ts | child_process, fs, js-yaml, path, url |
-| generate-skill-lifecycle-records.ts | 1.4.0 | scripts/generate-skill-lifecycle-records.ts | fs, js-yaml, path, url |
-| generate-version-manifest.ts | 1.13.0 | scripts/generate-version-manifest.ts | bun, child_process, fs, js-yaml, module, path |
-| graph-delta-log.ts | 1.1.0 | scripts/graph-delta-log.ts | child_process, fs, path, url |
-| handbook-doctor.ts | 1.0.0 | scripts/handbook/handbook-doctor.ts | fs, path |
+| generate-skill-graph.ts | 2.3.2 | scripts/generate-skill-graph.ts | child_process, fs, path, url |
+| generate-skill-lifecycle-records.ts | 1.5.0 | scripts/generate-skill-lifecycle-records.ts | fs, js-yaml, path, url |
+| generate-version-manifest.ts | 1.15.0 | scripts/generate-version-manifest.ts | bun, child_process, fs, module, path |
+| graph-delta-log.ts | 1.1.1 | scripts/graph-delta-log.ts | child_process, fs, path, url |
+| handbook-doctor.ts | 1.1.0 | scripts/handbook/handbook-doctor.ts | fs, path |
+| handbook-mobile-drawer.test.ts | 1.2.1 | scripts/tests/handbook-mobile-drawer.test.ts | bun:test, fs, os, path |
 | handbook-sync-audit.ts | 1.0.1 | scripts/handbook/handbook-sync-audit.ts | fs, path |
 | install-bun.ts | 1.0.1 | scripts/co-abap/install-bun.ts | bun |
 | install-vsp.ts | 1.2.0 | scripts/co-abap/install-vsp.ts | bun, crypto, fs, path |
-| lifecycle-sync-audit.ts | 1.24.1 | scripts/lifecycle-sync-audit.ts | child_process, crypto, fs, js-yaml, path, process |
+| lifecycle-sync-audit.ts | 1.27.1 | scripts/lifecycle-sync-audit.ts | child_process, crypto, fs, path, process |
+| migrate-sidebar-drawer.ts | 1.0.0 | scripts/handbook/migrate-sidebar-drawer.ts | fs, path |
 | nav-utils.ts | 1.0.1 | scripts/handbook/nav-utils.ts | fs, path |
 | new-requirement.ts | 1.2.0 | scripts/co-abap/new-requirement.ts | fs, path |
 | qa-gate.ts | 1.3.0 | scripts/qa-gate.ts | bun, crypto |
@@ -167,41 +170,42 @@
 | sap-approve.ts | 2.1.0 | scripts/sap-approve.ts | fs, os, path, url |
 | sap-integrity.ts | 1.0.0 | scripts/sap-integrity.ts | fs, path |
 | sap-mcp-proxy.ts | 2.1.0 | scripts/sap-mcp-proxy.ts | child_process, fs, path, string_decoder |
-| scaffold-handbook.ts | 1.3.1 | scripts/handbook/scaffold-handbook.ts | fs, path |
+| scaffold-handbook.ts | 1.4.0 | scripts/handbook/scaffold-handbook.ts | fs, path |
 | scratch-cleanup.ts | 1.1.0 | scripts/co-abap/scratch-cleanup.ts | fs, path |
 | setup.ts | 1.1.0 | scripts/co-abap/setup.ts | bun, fs, path |
-| skill-lifecycle-audit.ts | 1.15.0 | scripts/skill-lifecycle-audit.ts | fs, path, process |
-| skill-session-review.ts | 1.3.1 | scripts/skill-session-review.ts | bun, fs, path |
-| spec-register.ts | 1.6.1 | scripts/spec-register.ts | fs, path |
-| sync-agent-mirrors.ts | 1.4.0 | scripts/sync-agent-mirrors.ts | fs, js-yaml, path, url |
-| sync-md.ts | 1.4.0 | scripts/sync-md.ts | N/A |
-| sync-skills.ts | 1.11.0 | scripts/sync-skills.ts | fs, path |
+| skill-lifecycle-audit.ts | 1.16.0 | scripts/skill-lifecycle-audit.ts | fs, path, process |
+| skill-session-review.ts | 1.5.1 | scripts/skill-session-review.ts | bun, fs, path |
+| spec-register.ts | 1.7.0 | scripts/spec-register.ts | fs, path |
+| sync-agent-mirrors.ts | 1.4.1 | scripts/sync-agent-mirrors.ts | fs, path, url |
+| sync-md.ts | 1.4.1 | scripts/sync-md.ts | N/A |
+| sync-skills.ts | 1.12.0 | scripts/sync-skills.ts | fs, path |
 | team-builder.ts | 1.5.0 | scripts/team-builder.ts | fs, path |
-| test-runner.ts | 1.26.0 | scripts/test-runner.ts | fs, os, path |
+| test-runner.ts | 1.26.2 | scripts/test-runner.ts | fs, os, path |
+| toolchain-check.ts | 2.3.0 | scripts/toolchain-check.ts | fs, path |
 | translate-readme.ts | 1.0.0 | scripts/translate-readme.ts | bun, crypto, fs, path, url |
 | typecheck.ts | 1.2.0 | scripts/typecheck.ts | fs, path |
-| update-footers.ts | 1.1.0 | scripts/handbook/update-footers.ts | fs, path |
+| update-footers.ts | 1.1.1 | scripts/handbook/update-footers.ts | fs, path |
 | validate-abap-platform-parity.ts | 1.2.0 | scripts/validate-abap-platform-parity.ts | crypto, fs, path, url |
 | validate-agents.ts | 1.4.2 | scripts/validate-agents.ts | fs, path, process |
-| validate-decisions.ts | 1.4.0 | scripts/validate-decisions.ts | child_process, fs, js-yaml, path, process |
-| validate-doc-folder.ts | 1.8.0 | scripts/validate-doc-folder.ts | fs, path |
+| validate-decisions.ts | 1.5.0 | scripts/validate-decisions.ts | child_process, fs, js-yaml, path, process |
+| validate-doc-folder.ts | 1.9.0 | scripts/validate-doc-folder.ts | fs, path |
 | validate-docs-links.test.ts | 1.0.0 | scripts/tests/validate-docs-links.test.ts | bun:test, fs, os, path |
 | validate-docs-links.ts | 1.6.2 | scripts/validate-docs-links.ts | fs, path |
 | validate-handbook.ts | 1.1.0 | scripts/handbook/validate-handbook.ts | child_process, path |
 | validate-md-language.ts | 1.17.0 | scripts/validate-md-language.ts | child_process, fs, path |
-| validate-model-registry.ts | 2.3.0 | scripts/validate-model-registry.ts | fs, path, url |
+| validate-model-registry.ts | 2.5.2 | scripts/validate-model-registry.ts | fs, path, url |
 | validate-nav.ts | 1.0.0 | scripts/handbook/validate-nav.ts | N/A |
-| validate-pm-extends.ts | 0.3.1 | scripts/validate-pm-extends.ts | child_process, fs, path |
+| validate-pm-extends.ts | 0.3.2 | scripts/validate-pm-extends.ts | child_process, fs, path |
 | validate-procedures.ts | 1.1.0 | scripts/validate-procedures.ts | fs, js-yaml, path |
 | validate-skills.ts | 1.5.2 | scripts/validate-skills.ts | fs, path, process |
 | validate-surface-registry.ts | 1.1.2 | scripts/validate-surface-registry.ts | fs, path |
-| validate-templates.ts | 1.91.0 | scripts/validate-templates.ts | child_process, crypto, fs, js-yaml, path, url |
-| validate-variant-readiness.ts | 1.2.0 | scripts/validate-variant-readiness.ts | fs, path |
-| verify-memory.ts | 1.3.0 | scripts/verify-memory.ts | fs, path |
-| verify-platform-lifecycle.ts | 1.6.1 | scripts/verify-platform-lifecycle.ts | fs, path |
+| validate-templates.ts | 1.96.0 | scripts/validate-templates.ts | child_process, crypto, fs, js-yaml, path, url |
+| validate-variant-readiness.ts | 2.1.0 | scripts/validate-variant-readiness.ts | child_process, fs, path |
+| verify-memory.ts | 1.5.0 | scripts/verify-memory.ts | fs, path |
+| verify-platform-lifecycle.ts | 1.6.2 | scripts/verify-platform-lifecycle.ts | fs, path |
 | verify-readme-sync.ts | 1.5.0 | scripts/verify-readme-sync.ts | bun, crypto, fs, path |
 | verify-scripts.ts | 1.16.0 | scripts/verify-scripts.ts | crypto, fs, path |
-| verify-skill-graph.ts | 2.0.0 | scripts/verify-skill-graph.ts | fs, path, url |
+| verify-skill-graph.ts | 2.0.1 | scripts/verify-skill-graph.ts | fs, path, url |
 | verify-skills.ts | 1.5.2 | scripts/verify-skills.ts | fs, path |
 | vsp-audit.ts | 1.2.0 | scripts/co-abap/vsp-audit.ts | fs, path |
 | vsp-publish.ts | 1.1.1 | scripts/co-abap/vsp-publish.ts | bun, crypto, fs, path |
@@ -241,8 +245,8 @@
 
 - **Commands with parity (gemini mirror)**: 8 / 19
 - **Commands with codex prompts mapping**: 8 / 19
-- **Skills in all four mirrors**: 0 / 44
-- **Skills in claude+gemini only (both)**: 0 / 44 (common-template skills are parity-exempt)
+- **Skills in all four mirrors**: 0 / 45
+- **Skills in claude+gemini only (both)**: 0 / 45 (common-template skills are parity-exempt)
 
 ---
 

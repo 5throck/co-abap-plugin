@@ -54,6 +54,16 @@
       "source": "manual",
       "created": "2026-12-02",
       "last_updated": "2026-12-02"
+    },
+    {
+      "id": "2026-12-17-plugin-upgrade-0-34-0-wave-design",
+      "title": "plugin upgrade 0 34 0 wave design",
+      "file": "docs/designs/2026-12-17-plugin-upgrade-0-34-0-wave-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-17",
+      "last_updated": "2026-12-17",
+      "review_notes": "upgrade wave 0.32.2 -> 0.34.0; audit + platform parity pass; CLAUDE.md conflict preserved (option a); tombstones recorded"
     }
   ]
 }

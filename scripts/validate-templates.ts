@@ -1,8 +1,75 @@
 #!/usr/bin/env bun
 /**
  * Template Lifecycle Validation Script
- * @version 1.91.0
+ * @version 1.96.0
+ * v1.96.0 (2026-12-14, context-document current-state rule): new WARN-only
+ *          check CN-01 `context-current-state` — every context document in the
+ *          template tree (templates/common/docs/context.md and every
+ *          templates/co-<variant>/docs/*.context.md) must be current-state prose, not a
+ *          dated implementation log. helpers/context-current-state.ts v1.0.0
+ *          flags `Implementation status (`, numbered `Wave N` markers,
+ *          `post-Wave`, `YYYY-MM-DD wave`, and legacy multi-version footers
+ *          (`previous:` chain or a `— description`). `wave systems` and prose
+ *          without a number never match. WARN-first per ADR-0055; no FAIL arm.
+ * v1.95.0 (2026-12-09, landing merge — PR #2515 ADR-0116 + PR #2516 ADR-0117):
+ *          both v1.94.0 arms now live in this one file: VA-11
+ *          `gemini-denylist-baseline` (ADR-0116) and the RDG-01 criterion
+ *          pass-through in checkStableReadinessReport (ADR-0117). Neither arm
+ *          changed semantics in the merge; the version bump only records that a
+ *          single validator now carries both check families.
+ * v1.94.0 (2026-12-09, design
+ *          docs/designs/2026-12-09-adr-implementation-readiness-gate-design.md; ADR-0117):
+ *          RDG-01 now passes the recorded readiness report's criterion rows to the
+ *          exported evaluateReadinessGate, so a failing stable transition names the
+ *          criterion ids (e.g. `[R8, R12]`) instead of only a count. This is how the
+ *          new R12 adr-implementation row (validate-variant-readiness.ts v2.1.0)
+ *          surfaces at the gate by name. No gate semantics change: the decision is
+ *          still counts.fail + freshness + report existence, all through the one
+ *          shared function; WARN rows remain non-gating. Older reports without a
+ *          `criteria` array keep the count-only message.
+ * v1.94.0 (2026-12-09, ADR-0116 — design
+ *          docs/designs/2026-12-09-gemini-denylist-hardening-design.md): new
+ *          check VA-11 `gemini-denylist-baseline` — the ADR-0116 shell deny-list
+ *          invariant becomes mechanically enforced. The paired match form is the
+ *          unit of a deny, so every base-carrying template settings file (the
+ *          root `.gemini/settings.json` SSOT, `templates/common`, every variant
+ *          `.gemini/settings.json` declaring a non-empty denyList or
+ *          tools.exclude, and co-abap's two lists) must carry all 17 baseline
+ *          commands in BOTH forms (bare + `run_shell_command(<cmd>)`), must not
+ *          carry a bare-only baseline entry, must not deny a blanket `git push`
+ *          (it would block /sync's own push; `git push --force` stays denied),
+ *          and must not deny a bare `security` (it would break the workspace's
+ *          own security tooling) while keeping the four targeted credential
+ *          subcommands. The root and templates/common base blocks must be
+ *          byte-identical. Also fixes the stale hardcoded "50-entry" count in
+ *          the gemini-execution-policy-floor message — the count is now derived
+ *          from the common deny list it names. Existing VA-04 semantics are
+ *          untouched; the arm is additive.
+ * v1.93.0 (2026-12-07, T-20261005-022 — spec
+ *          docs/designs/2026-12-07-stable-operational-readiness-design.md; ADR-0099
+ *          Amendment 1): new check RDG-01 `stable-readiness-report` — a variant whose
+ *          variant.json status is `stable` FAILs when its recorded operational-readiness
+ *          report (docs/lifecycle/readiness/<v>.json, written by
+ *          validate-variant-readiness.ts --readiness --record) carries a FAIL, when the
+ *          report predates the stable transition (checkedAt < lifecycle.statusSince), or
+ *          when a stable transition made on/after the readiness amendment date
+ *          (2026-12-07) has no report at all. Pre-amendment stable variants without a
+ *          report are grandfathered with a WARN (the follow-up audit records them), so
+ *          the gate never retroactively reddens main. The gate decision is the exported
+ *          pure evaluateReadinessGate from validate-variant-readiness.ts (one definition,
+ *          unit-pinned). VRG-01 now skips when VARIANT_READINESS_CHILD=1, because the
+ *          readiness evaluator invokes this validator for its R2 row (recursion guard).
+ * v1.92.0 (2026-12-06, image type): the seed external-deps check skips the install-dir convention and excluded-component scans for image entries.
+ * v1.91.2: permit the rendered Gemini TOML of the declared co-safety meeting fork.
  *
+ * v1.91.1 (2026-11-30, spec
+ *          docs/designs/2026-11-30-variant-graduations-design.md): checkCommands
+ *          gains the declared-fork allowance — co-safety's meeting.md is a
+ *          ratified variant-maintained fork (DEC-20261110-01,
+ *          2026-11-10-meeting-lineage-hygiene §3.3; the unit pin enforces its
+ *          existence and byte-identity), so the stable-gate commands check now
+ *          allows it for co-safety only. Surfaced by the 4-variant stable
+ *          graduation activating the stable-only loop.
  * v1.91.0 (2026-11-29, spec
  *          docs/designs/2026-11-29-template-readme-skeleton-refresh-design.md):
  *          WS-08 README Standard extended from 7 to 11 required top-level sections
@@ -803,6 +870,7 @@ import { PLATFORM_AGENT_ADAPTERS } from "./sync-agent-mirrors.ts";
 import { loadSkillGraph, findCapabilityDivergence } from "./lib/skill-graph-compat.ts";
 import { parseSyncDetection } from "./detect-backport.ts";
 import { listFleetProjects } from "./lib/fleet.ts";
+import { findContextHistoryFindings } from "./helpers/context-current-state.ts";
 import { evaluateScaffoldPackageContract } from "./lib/package-merge.ts";
 import { parseGeneratorManifest, validateManifestAgainstRoot } from "./lib/generator-manifest.ts";
 import {
@@ -812,6 +880,7 @@ import {
   evaluateLicensePolicy,
   evaluateInstallDirConvention,
   scanExcludedComponents,
+  isGitDep,
   type ExternalDepsManifest,
 } from "./lib/external-deps.ts";
 import {
@@ -825,6 +894,7 @@ import { extractTrailBlock, compareTrailBlock, countGraftBlocks } from "./lib/tr
 import { MANAGED_SKELETON_SECTIONS, validateSkeletonRegistry } from "./lib/platform-skeleton-merge.ts";
 import { MERGE_MANAGED_FILES, SCAFFOLD_COMMON_OWNED_FILES, TRAIL_RETIRED_SEEDS } from "./lib/upgrade-policy.ts";
 import { SCAFFOLD_MARKER_SOURCES, isCanonicalPmStubBody } from "./helpers/scaffold-markers.ts";
+import { evaluateReadinessGate, READINESS_AMENDMENT_DATE } from "./validate-variant-readiness.ts";
 
 interface VariantManifest {
   name: string;
@@ -2577,14 +2647,29 @@ function checkCommands(variant: string): void {
   // rendered Gemini counterpart security-check.toml — Gemini custom commands
   // are TOML-only per T-20261013-009 phase 2; the audit Command parity check
   // requires the .toml next to the .claude SSOT .md, T-20261127-009).
-  const allowedVariantCommands = new Set(["security-check.md", "security-check.toml"]);
+  // Exception: co-safety's meeting.md is a DECLARED variant-maintained fork
+  // (DEC-20261110-01, spec docs/designs/2026-11-10-meeting-lineage-hygiene-design.md
+  // §3.3): the meeting-command-retirement unit pin enforces its existence and
+  // byte-identity across the .claude/.gemini/.codex surfaces, so the fork's
+  // filename is allowed here for co-safety only (v1.91.1, 2026-11-30 graduations).
+  const DECLARED_FORK_COMMANDS: Record<string, ReadonlySet<string>> = {
+    "co-safety": new Set(["meeting.md"]),
+  };
+  const allowedVariantCommands = new Set([
+    "security-check.md",
+    "security-check.toml",
+    ...(DECLARED_FORK_COMMANDS[variant] ?? []),
+  ]);
   for (const [platform, leaf] of COMMAND_SURFACES) {
     const commandsDir = join(TEMPLATES_DIR, variant, platform, leaf);
     if (!existsSync(commandsDir)) continue;
     const soak = SOAK_COMMAND_SURFACES.has(`${platform}/${leaf}`);
     const emit = soak ? warn : fail;
     const files = readdirSync(commandsDir);
-    const unexpected = files.filter((f) => !allowedVariantCommands.has(f));
+    const unexpected = files.filter(
+      (f) =>
+        !allowedVariantCommands.has(f) && !(variant === "co-safety" && platform === ".gemini" && f === "meeting.toml"),
+    );
     if (unexpected.length > 0) {
       emit(
         variant,
@@ -2750,6 +2835,57 @@ function checkContextSync(variant: string): void {
     );
   } else {
     pass(`${variant}/docs/context.md has all ${expectedSkills.size} skills from AGENTS.md`);
+  }
+}
+
+// Check CN-01: context-document current-state rule (WARN-first, ADR-0055).
+// Context files are current-state documents. Dated implementation logs, numbered
+// "Wave N" markers, post-Wave notes, dated wave markers, and multi-version footers
+// belong in memory/YYYY-MM-DD.md or CHANGELOG.md. Detection is the pure
+// helpers/context-current-state.ts; this arm never FAILs.
+function checkContextCurrentState(): void {
+  if (!JSON_MODE) console.log("\n=== Check CN-01: context-document current-state rule ===");
+  const targets: { variant: string; path: string }[] = [];
+
+  const commonContextMd = join(TEMPLATES_DIR, "common", "docs", "context.md");
+  if (existsSync(commonContextMd)) targets.push({ variant: "common", path: commonContextMd });
+
+  if (existsSync(TEMPLATES_DIR)) {
+    for (const entry of readdirSync(TEMPLATES_DIR, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !entry.name.startsWith("co-")) continue;
+      if (isTransientTestFixture(entry.name)) continue;
+      const docsDir = join(TEMPLATES_DIR, entry.name, "docs");
+      if (!existsSync(docsDir)) continue;
+      for (const file of readdirSync(docsDir)) {
+        if (!file.endsWith(".context.md")) continue;
+        targets.push({ variant: entry.name, path: join(docsDir, file) });
+      }
+    }
+  }
+
+  let findings = 0;
+  for (const target of targets) {
+    let content: string;
+    try {
+      content = readFileSync(target.path, "utf-8");
+    } catch {
+      continue;
+    }
+    // The helper emits complete WARN strings; warn() applies the [WARN] label,
+    // so strip the helper's prefix to avoid a doubled marker.
+    for (const finding of findContextHistoryFindings(content, relative(ROOT, target.path))) {
+      warn(
+        target.variant,
+        "context-current-state",
+        finding.replace(/^\[WARN\]\s*/, ""),
+        "Move dated history to memory/YYYY-MM-DD.md or CHANGELOG.md; keep only current-state prose",
+      );
+      findings++;
+    }
+  }
+
+  if (findings === 0) {
+    pass(`context-current-state: ${targets.length} context file(s) carry current-state prose only`);
   }
 }
 
@@ -3824,17 +3960,19 @@ function checkExternalDepLicense(): void {
         );
       } else if (lic.severity === "warn")
         warn(seed.variant, "external-dep-license", `templates/${seed.variant}: ${lic.message}`);
-      const conv = evaluateInstallDirConvention(dep);
-      if (conv.severity === "fail") {
-        problems++;
-        fail(
-          seed.variant,
-          "external-dep-license",
-          `templates/${seed.variant}: ${conv.message}`,
-          `Use install_dir "external/${dep.id}" (R3, DEC-20261107-02)`,
-        );
-      } else if (conv.severity === "warn")
-        warn(seed.variant, "external-dep-license", `templates/${seed.variant}: ${conv.message}`);
+      if (isGitDep(dep)) {
+        const conv = evaluateInstallDirConvention(dep);
+        if (conv.severity === "fail") {
+          problems++;
+          fail(
+            seed.variant,
+            "external-dep-license",
+            `templates/${seed.variant}: ${conv.message}`,
+            `Use install_dir "external/${dep.id}" (R3, DEC-20261107-02)`,
+          );
+        } else if (conv.severity === "warn")
+          warn(seed.variant, "external-dep-license", `templates/${seed.variant}: ${conv.message}`);
+      }
       if (
         dep.adapter &&
         !existsSync(join(seed.dir, dep.adapter)) &&
@@ -3848,7 +3986,7 @@ function checkExternalDepLicense(): void {
           "The single coupling file named in the seed must ship with the template (standard §5.2)",
         );
       }
-      for (const hit of scanExcludedComponents(dep, seed.dir)) {
+      for (const hit of isGitDep(dep) ? scanExcludedComponents(dep, seed.dir) : []) {
         problems++;
         fail(
           seed.variant,
@@ -6453,7 +6591,21 @@ function checkSkillRegistrySync(): void {
 // Check WS-03: Common-Contract common_skills must be present in templates/common/skills/
 // common_skills are project skills (L0+L1+L2), provided by templates/common/skills/ at scaffold time.
 // They are NOT expected in templates/co-*/skills/ (empty delta after fork) nor in .claude/skills/.
-// Per-variant variant_specific skills are still verified against the variant's .claude/skills/.
+// Platform-excluded variant skills are checked at their canonical path instead.
+export function variantSpecificSkillRequiresMirror(canonicalPath: string): boolean {
+  try {
+    const content = readFileSync(canonicalPath, "utf-8").replace(/^\uFEFF/, "");
+    const frontmatter = content.match(/^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+    if (!frontmatter) return true;
+    const parsed = load(frontmatter[1]);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return true;
+    const fields = parsed as Record<string, unknown>;
+    return fields.mirror !== false && fields["security-gate"] !== true;
+  } catch {
+    return true;
+  }
+}
+
 function checkCommonContractVariantSkills(variant: string): void {
   if (!JSON_MODE)
     console.log(`\n=== Check WS-03: Common-contract x variant .claude/skills cross-validation (${variant}) ===`);
@@ -6490,7 +6642,7 @@ function checkCommonContractVariantSkills(variant: string): void {
     }
   }
 
-  // Check variant_specific skills from variant.json (still against .claude/skills/ — platform skills)
+  // Non-mirrorable skills remain in the canonical tree, never in discovery paths.
   const claudeSkillsDir = join(TEMPLATES_DIR, variant, ".claude", "skills");
   const variantJsonPath = join(TEMPLATES_DIR, variant, "variant.json");
   if (!existsSync(variantJsonPath)) return;
@@ -6507,12 +6659,14 @@ function checkCommonContractVariantSkills(variant: string): void {
 
   for (const entry of variantSpecificSkills) {
     const skillName = entry.name;
-    const skillMdPath = join(claudeSkillsDir, skillName, "SKILL.md");
+    const canonicalPath = join(TEMPLATES_DIR, variant, "skills", skillName, "SKILL.md");
+    const excluded = !variantSpecificSkillRequiresMirror(canonicalPath);
+    const skillMdPath = excluded ? canonicalPath : join(claudeSkillsDir, skillName, "SKILL.md");
     if (!existsSync(skillMdPath)) {
       fail(
         variant,
         "WS-03",
-        `variant.json skill_manifest.variant_specific lists '${skillName}' but templates/${variant}/.claude/skills/${skillName}/SKILL.md is missing`,
+        `variant.json skill_manifest.variant_specific lists '${skillName}' but ${skillMdPath} is missing`,
         `Create templates/${variant}/.claude/skills/${skillName}/SKILL.md or remove from variant_specific in variant.json`,
       );
     } else {
@@ -6647,8 +6801,12 @@ function checkGeminiExecutionPolicyFloor(variant: string, geminiSettings: Record
   if (!existsSync(commonGeminiPath)) return; // common-surface checks live elsewhere; nothing to compare against
 
   let commonPolicy: unknown;
+  let commonDenyCount = 0;
   try {
-    commonPolicy = JSON.parse(readFileSync(commonGeminiPath, "utf-8"))["terminal.executionPolicy"];
+    const commonSettings = JSON.parse(readFileSync(commonGeminiPath, "utf-8")) as Record<string, unknown>;
+    commonPolicy = commonSettings["terminal.executionPolicy"];
+    const commonDenyList = commonSettings["terminal.denyList"];
+    commonDenyCount = Array.isArray(commonDenyList) ? commonDenyList.length : 0;
   } catch {
     return; // unreadable common baseline -- not this arm's failure to report
   }
@@ -6664,12 +6822,193 @@ function checkGeminiExecutionPolicyFloor(variant: string, geminiSettings: Record
     warn(
       variant,
       "gemini-execution-policy-floor",
-      `templates/${variant}/.gemini/settings.json executionPolicy '${String(variantPolicy)}' is weaker than the common floor '${String(commonPolicy)}' -- the overlay wins over common in the effective template tree, so the template security floor is defeated; raise the overlay to 'Manual' + the common 50-entry terminal.denyList (stricter overlays are preserved verbatim; see design 2026-10-31-template-security-hardening Addendum 2026-11-01)`,
+      `templates/${variant}/.gemini/settings.json executionPolicy '${String(variantPolicy)}' is weaker than the common floor '${String(commonPolicy)}' -- the overlay wins over common in the effective template tree, so the template security floor is defeated; raise the overlay to 'Manual' + the common ${commonDenyCount}-entry terminal.denyList (stricter overlays are preserved verbatim; see design 2026-10-31-template-security-hardening Addendum 2026-11-01)`,
     );
   } else {
     pass(
       `gemini-execution-policy-floor: ${variant} -- executionPolicy '${String(variantPolicy)}' at-or-above the common floor '${String(commonPolicy)}'`,
     );
+  }
+}
+
+// ── Check VA-11: Gemini shell deny-list baseline (ADR-0116) ────────────────────
+// v1.94.0 (2026-12-09, ADR-0116 — design docs/designs/2026-12-09-gemini-denylist-
+// hardening-design.md). The base denylist is data only unless something checks
+// it; this arm makes the ADR's four rules a template-validation failure:
+//   (1) every baseline command exists in BOTH match forms — the pair is the
+//       unit of a deny (a bare string alone misses the namespaced invocation);
+//   (2) no bare-only baseline entry (a half-pair is a silent hole);
+//   (3) no blanket `git push` deny (it blocks /sync, the mandatory landing
+//       path; `git push --force` stays denied);
+//   (4) no bare `security` deny (it would match first-party security tooling);
+//       the four targeted keychain subcommands stay denied.
+// Plus: the root SSOT and templates/common must be byte-identical at the base
+// block. Carriers are files that declare a non-empty terminal.denyList or
+// tools.exclude; a settings file carrying neither is not a carrier.
+const GEMINI_DENYLIST_BASELINE: readonly string[] = [
+  "bash -c",
+  "sh -c",
+  "zsh -c",
+  "| sh",
+  "| bash",
+  "curl",
+  "wget",
+  "osascript",
+  "ssh",
+  "scp",
+  "bun add",
+  "npm install",
+  "pip install",
+  "security dump-keychain",
+  "security find-generic-password",
+  "security find-internet-password",
+  "security unlock-keychain",
+];
+
+function geminiDenyTwin(command: string): string {
+  return `run_shell_command(${command})`;
+}
+
+/** Every deny string a settings file declares, across the two list surfaces. */
+function collectGeminiDenyEntries(settings: Record<string, unknown>): string[] {
+  const entries: string[] = [];
+  const tools = settings["tools"] as Record<string, unknown> | undefined;
+  for (const candidate of [settings["terminal.denyList"], tools?.exclude]) {
+    if (!Array.isArray(candidate)) continue;
+    for (const entry of candidate) if (typeof entry === "string") entries.push(entry);
+  }
+  return entries;
+}
+
+/** Validate one settings file against the ADR-0116 invariant; returns the
+ *  violation messages (empty = conforming, or not a carrier). */
+function geminiDenylistViolations(
+  label: string,
+  settings: Record<string, unknown>,
+): { violations: string[]; carrier: boolean } {
+  const denyList = Array.isArray(settings["terminal.denyList"]) ? (settings["terminal.denyList"] as unknown[]) : [];
+  const exclude = Array.isArray((settings["tools"] as Record<string, unknown> | undefined)?.exclude)
+    ? (((settings["tools"] as Record<string, unknown>).exclude as unknown[]) ?? [])
+    : [];
+  const carrier = denyList.length > 0 || exclude.length > 0;
+  const violations: string[] = [];
+  if (!carrier) return { violations, carrier };
+
+  const entries = new Set(collectGeminiDenyEntries(settings));
+
+  for (const command of GEMINI_DENYLIST_BASELINE) {
+    const bare = entries.has(command);
+    const twin = entries.has(geminiDenyTwin(command));
+    if (bare && !twin) {
+      violations.push(
+        `${label} carries bare-only baseline entry "${command}" without its "${geminiDenyTwin(command)}" twin (ADR-0116: the pair is the unit of a deny)`,
+      );
+    } else if (twin && !bare) {
+      violations.push(
+        `${label} carries "${geminiDenyTwin(command)}" without its bare "${command}" twin (ADR-0116: the pair is the unit of a deny)`,
+      );
+    } else if (!bare) {
+      violations.push(
+        `${label} is missing the ADR-0116 baseline pair for "${command}" (neither "${command}" nor "${geminiDenyTwin(command)}")`,
+      );
+    }
+  }
+
+  if (entries.has("git push") || entries.has("run_shell_command(git push)")) {
+    violations.push(
+      `${label} denies a blanket "git push" -- /sync is the mandatory landing path and performs git push itself; keep only "git push --force" (ADR-0116 Decision 4)`,
+    );
+  }
+  if (!entries.has("git push --force")) {
+    violations.push(`${label} is missing the destructive-form guard "git push --force" (ADR-0116 Decision 4)`);
+  }
+  if (entries.has("security") || entries.has("security ")) {
+    violations.push(
+      `${label} denies a bare "security" -- it would match first-party workspace security tooling; deny only the targeted keychain subcommands (ADR-0116 Decision 3)`,
+    );
+  }
+  for (const subcommand of GEMINI_DENYLIST_BASELINE.filter((c) => c.startsWith("security "))) {
+    if (!entries.has(subcommand)) {
+      violations.push(`${label} is missing the targeted credential guard "${subcommand}" (ADR-0116 Decision 3)`);
+    }
+  }
+  return { violations, carrier };
+}
+
+function checkGeminiDenylistBaseline(): void {
+  if (!JSON_MODE) console.log("\n=== Check VA-11: Gemini shell deny-list baseline (ADR-0116) ===");
+
+  const rootSettingsPath = join(ROOT, ".gemini", "settings.json");
+  const commonSettingsPath = join(TEMPLATES_DIR, "common", ".gemini", "settings.json");
+
+  const readSettings = (path: string): Record<string, unknown> | null => {
+    if (!existsSync(path)) return null;
+    try {
+      return JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
+    } catch {
+      // Invalid JSON is reported by the platform-settings parity pass; this arm
+      // cannot judge a file it cannot parse and stays out of that failure's way.
+      return null;
+    }
+  };
+
+  const rootSettings = readSettings(rootSettingsPath);
+  const commonSettings = readSettings(commonSettingsPath);
+
+  const targets: Array<{ label: string; settings: Record<string, unknown> }> = [];
+  if (rootSettings !== null) targets.push({ label: ".gemini/settings.json", settings: rootSettings });
+  if (commonSettings !== null)
+    targets.push({ label: "templates/common/.gemini/settings.json", settings: commonSettings });
+
+  if (existsSync(TEMPLATES_DIR)) {
+    for (const entry of readdirSync(TEMPLATES_DIR, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name === "common") continue;
+      const variantSettingsPath = join(TEMPLATES_DIR, entry.name, ".gemini", "settings.json");
+      const settings = readSettings(variantSettingsPath);
+      if (settings !== null) targets.push({ label: `templates/${entry.name}/.gemini/settings.json`, settings });
+    }
+  }
+
+  let checked = 0;
+  let anyCarrier = false;
+  for (const target of targets) {
+    const { violations, carrier } = geminiDenylistViolations(target.label, target.settings);
+    if (!carrier) continue;
+    anyCarrier = true;
+    checked++;
+    for (const message of violations) {
+      fail(
+        target.label,
+        "gemini-denylist-baseline",
+        message,
+        "Restore the paired ADR-0116 baseline entries from .gemini/settings.json (see docs/adr/0116-shell-denylist-baseline.md)",
+      );
+    }
+    if (violations.length === 0) {
+      pass(`VA-11: ${target.label} -- ADR-0116 baseline pairs intact`);
+    }
+  }
+
+  // Root <-> common: byte-identical at the base block (the same array, same order).
+  if (rootSettings !== null && commonSettings !== null) {
+    const rootBase = JSON.stringify(rootSettings["terminal.denyList"] ?? null);
+    const commonBase = JSON.stringify(commonSettings["terminal.denyList"] ?? null);
+    if (rootBase !== commonBase) {
+      fail(
+        "templates/common",
+        "gemini-denylist-baseline",
+        "templates/common/.gemini/settings.json terminal.denyList is not byte-identical to the root .gemini/settings.json SSOT -- the L0 file is the propagation source, so a common-side divergence silently ships a different baseline (ADR-0116 Platform Impact)",
+        "Re-publish the root deny list into templates/common (bun scripts/dev-sync.ts publishes L0 -> L1)",
+      );
+    } else {
+      pass("VA-11: root and templates/common terminal.denyList are byte-identical");
+    }
+  }
+
+  if (!anyCarrier) {
+    if (!JSON_MODE) console.log("  (no template .gemini/settings.json carries a deny list -- skipping VA-11)");
+  } else if (!JSON_MODE) {
+    console.log(`  VA-11: checked ${checked} deny-list-carrying settings file(s)`);
   }
 }
 
@@ -8201,7 +8540,101 @@ function checkAgentLifecycleFrontmatter(variant: string): void {
  * variant-ization / new-project / upgrade-project time. Complements the structural checks
  * above by asserting each variant is internally consistent and usable.
  */
+function checkStableReadinessReport(variant: string): void {
+  if (!JSON_MODE) console.log(`\n=== Check RDG-01: stable readiness report (${variant}) ===`);
+  const manifestPath = join(TEMPLATES_DIR, variant, "variant.json");
+  let statusSince: string | null = null;
+  try {
+    const raw = JSON.parse(readFileSync(manifestPath, "utf-8")) as Record<string, unknown>;
+    const lc = raw.lifecycle as Record<string, unknown> | undefined;
+    if (lc && typeof lc.statusSince === "string") statusSince = lc.statusSince;
+  } catch {
+    /* Check 2 owns manifest parse errors */
+  }
+
+  const reportPath = join(ROOT, "docs", "lifecycle", "readiness", `${variant}.json`);
+  let report: {
+    counts: { pass: number; fail: number; skip: number; warn?: number };
+    generatedAt: string;
+    verdict: string;
+    criteria?: Array<{ id: string; status: string }>;
+  } | null = null;
+  if (existsSync(reportPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(reportPath, "utf-8")) as {
+        counts?: { pass?: number; fail?: number; skip?: number; warn?: number };
+        generatedAt?: string;
+        verdict?: string;
+        criteria?: Array<{ id?: unknown; status?: unknown }>;
+      };
+      if (parsed.counts && typeof parsed.counts.fail === "number" && typeof parsed.generatedAt === "string") {
+        // Criteria ids are passed to the gate so a failure names R12 (or any other
+        // row) instead of only a count — v2.1.0 of validate-variant-readiness.ts.
+        const rows = Array.isArray(parsed.criteria)
+          ? parsed.criteria
+              .filter((c) => typeof c?.id === "string" && typeof c?.status === "string")
+              .map((c) => ({ id: String(c.id), status: String(c.status) }))
+          : [];
+        report = {
+          counts: {
+            pass: parsed.counts.pass ?? 0,
+            fail: parsed.counts.fail,
+            skip: parsed.counts.skip ?? 0,
+            warn: parsed.counts.warn ?? 0,
+          },
+          generatedAt: parsed.generatedAt,
+          verdict: parsed.verdict ?? "",
+          criteria: rows,
+        };
+      } else {
+        fail(
+          variant,
+          "stable-readiness-report",
+          `RDG-01: docs/lifecycle/readiness/${variant}.json is malformed (counts.fail/generatedAt missing)`,
+          `Re-record: bun scripts/validate-variant-readiness.ts --variant ${variant} --readiness --record`,
+        );
+        return;
+      }
+    } catch {
+      fail(
+        variant,
+        "stable-readiness-report",
+        `RDG-01: docs/lifecycle/readiness/${variant}.json is not valid JSON`,
+        `Re-record: bun scripts/validate-variant-readiness.ts --variant ${variant} --readiness --record`,
+      );
+      return;
+    }
+  }
+
+  const decision = evaluateReadinessGate({ status: "stable", statusSince, report, criteria: report?.criteria });
+  if (decision.grandfather) {
+    warn(
+      variant,
+      "stable-readiness-report",
+      `stable variant has no recorded operational-readiness report (promoted ${statusSince ?? "unknown"}, before the ${READINESS_AMENDMENT_DATE} readiness amendment) — grandfathered; the follow-up audit records it: bun scripts/validate-variant-readiness.ts --variant ${variant} --readiness --record`,
+    );
+    return;
+  }
+  if (decision.reasons.length > 0) {
+    for (const reason of decision.reasons) {
+      fail(
+        variant,
+        "stable-readiness-report",
+        `RDG-01: ${reason}`,
+        `Run: bun scripts/validate-variant-readiness.ts --variant ${variant} --readiness --record (and --deep for the test baseline)`,
+      );
+    }
+    return;
+  }
+  pass(
+    `${variant}: stable readiness report ${report?.verdict || "READY"} (${report?.counts.pass ?? 0} pass / 0 fail / ${report?.counts.skip ?? 0} skip, ${report?.generatedAt.slice(0, 10)})`,
+  );
+}
+
 function checkVariantReadinessGate(): void {
+  // Recursion guard: validate-variant-readiness.ts runs this validator for its R2
+  // row, and this gate spawns the readiness script. One level deep is enough.
+  if (process.env.VARIANT_READINESS_CHILD === "1") return;
   if (!JSON_MODE) console.log("\n=== VRG-01: Variant Readiness Gate (all variants) ===");
   const gateTs = join(__dirname, "validate-variant-readiness.ts");
   if (!existsSync(gateTs)) {
@@ -9336,6 +9769,7 @@ function main(): number {
   checkRosterTierConsistency(); // T-20260921-020: roster tiers match resolved agent frontmatter tiers
   checkAgentQualityRecursive(); // T-20261027-001: nested agent trees carry scalar tier (ADR-0102) + full bodies
   checkStyleNeutrality(); // B-12: L0/L1 style neutrality (ADR-0064/0066)
+  checkGeminiDenylistBaseline(); // VA-11: ADR-0116 shell deny-list baseline pairs (root + common + every carrier)
 
   let variantsChecked = 0;
   for (const [variant, manifest] of manifests) {
@@ -9363,6 +9797,7 @@ function main(): number {
       checkContextSync(variant);
       checkReadmePresence(variant);
       checkVariantPackageContract(variant); // VA-08: scaffold package contract (T-20261009-002)
+      checkStableReadinessReport(variant); // RDG-01: operational readiness report gate (ADR-0099 Amendment 1)
       variantsChecked++;
     }
   }
@@ -9591,6 +10026,7 @@ function main(): number {
   checkHookCommandTargets(); // U-20261112-013: hook command targets exist in the effective template tree (fail-on-missing)
   checkVariantIndexCoverage(manifests); // WS-12
   checkMirrorHygiene(); // R6: mirrors carry only skill dirs (spec 2026-09-25-verifier-platform-expansion-design)
+  checkContextCurrentState(); // CN-01: context documents carry current-state prose, not dated history (2026-12-14)
 
   checkCountryProfileDivergence(); // B-05: cross-variant last_verified divergence
 

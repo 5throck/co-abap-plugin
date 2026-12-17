@@ -1,4 +1,46 @@
-// @version 1.58.0
+// @version 1.66.0
+// v1.66.0 (2026-12-09, U-006/U-007 — design
+//          docs/designs/2026-12-09-delivery-truthfulness-local-patch-and-manifest-coverage-design.md):
+//          delivery truthfulness. (U-006a) censusDivergentBlocks() — the pure
+//          block-level out-of-zone census censusInstructionRegions() now builds
+//          its rows from (row text byte-identical). (U-006c) the three new
+//          verdicts LOCAL_PATCH_COVERAGE (WARN), JSON_IN_SYNC (INFO) and
+//          STUB_RESOLVED_IN_SYNC (INFO) / STUB_RESOLVED_DRIFT (WARN), plus the
+//          pure missingTemplatePermissionDeny() posture-regression classifier.
+//          (U-007C) composedBodyText/composedBodyEquivalent/composedBodyLineDelta —
+//          the composed-body canonical for extends-stub paths.
+// v1.65.0 (2026-12-09, T-20261209-001 — design
+//          docs/designs/2026-12-09-fleet-delivery-integrity-design.md Defect 2):
+//          deliverableCommonAssetDirs() + isKnownTopDir() — the pure enumeration
+//          behind upgrade-project's VARIANT ASSET DIRS extension for
+//          templates/common top-level asset dirs (schemas/, decisions/,
+//          governance/, process/). A variant dir of the same name wins; a
+//          KNOWN_TOP_DIRS name or a caller-excluded name is dropped. Also
+//          COMMON_DIR_DELIVERY (INFO) joins DecisionVerdict +
+//          DECISION_SEVERITY_CONTRACT — the row naming a common-dir delivery.
+// v1.64.1 (2026-12-07, ADR-0114 renumber): citation-only update — the Orca ADR moved from 0113 to 0114 when a different ADR-0113 landed on main first; no behavior change.
+// v1.64.0 (2026-12-07, design docs/designs/2026-12-07-orca-multi-tool-tier-routing-design.md
+//          §13.3 — ADR-0114): SCHEMA_TEMPLATE_AUTHORITATIVE_KEYS gains
+//          `orca_routes`, alongside `models` and `platform_surfaces`. A route table
+//          is workspace vocabulary, not project policy: a project-wins divergence
+//          would desync `models` from the routes that translate it into Orca ids
+//          (the same argument already recorded for `models`).
+// v1.63.0 (2026-12-06, keep disposition QA): canonicalizes nested baseline
+//          objects before review hashing so JSON key order does not invalidate
+//          an otherwise identical keep review.
+// v1.62.0 (2026-12-05, project-preserving upgrade dispositions): v3 delivery
+//          manifest contract, exact-path keep review hashing, accepted-divergence
+//          decision severity, and strict v1/v2/v3 manifest parsing.
+// v1.59.0 (2026-12-01, T-20261201-006 — spec
+//          docs/designs/2026-12-01-toolchain-upgrade-and-browser-consolidation-design.md):
+//          explicit upgrade claims for the ADR-0109 toolchain SSOT files.
+//          `toolchain.json` joins JSON_MERGE_FILES (deep-merge delivers template
+//          bun/node pin updates while preserving project-only keys such as
+//          co-architect's `"python": "3.14"`). `.tool-versions` joins
+//          REGENERATED_FILES + PIPELINE_ARTIFACT_PATHS — it is a generated shim
+//          from toolchain.json (regenerated post-upgrade by `toolchain-check.ts
+//          --sync` in upgrade-project.ts v1.130.0), so TEMPLATE TREE SYNC never
+//          wholesale-overwrites it with a bun+node-only common copy.
 // v1.58.0 (2026-11-29, U-20261129-003/-004 — adjudication T-20261129-006, spec
 //          docs/designs/2026-11-29-variant-json-backfill-design.md): `variant.json`
 //          moves PROJECT_STATE_FILES → ADD_IF_MISSING_FILES (seed-when-absent /
@@ -586,6 +628,7 @@ export const JSON_MERGE_FILES = [
   ".mcp.json",
   "opencode.json",
   ".agents/mcp.json",
+  "toolchain.json",
 ] as const;
 
 /** Graft-era seeds retired by the trail migration (design
@@ -692,6 +735,10 @@ const TEMPLATE_ONLY_FILES = new Set([
  *  claim still blocks that (the co-abap docs/context.md regression class). */
 const ADD_IF_MISSING_FILES = new Set([
   "docs/project.md",
+  // v1.61.0 (spec docs/designs/2026-12-02-dependabot-template-delivery-design.md §4.1):
+  // seed-when-absent. Fleet repos hand-shape this file (nested manifests), so SYNC
+  // would fight them on every wave; a present file is never touched or deleted.
+  ".github/dependabot.yml",
   // Trail skeleton wiring (design 2026-11-08-trail-fleet-standard-design §5.2,
   // DEC-20261108-01 R2): seed-when-absent, withhold-when-present — a project
   // whose copies exist (scaffold-delivered or `trail init`-refreshed) keeps
@@ -738,6 +785,7 @@ const REGENERATED_FILES = new Set([
   ".claude/template-version.txt",
   "docs/VERSION_MANIFEST.md",
   "scripts-snapshot.json",
+  ".tool-versions",
 ]);
 
 const PRESERVE_FILES = new Set(["README.md", "README_ko.md", "CHANGELOG.md", "docs/README.md", "docs/README_ko.md"]);
@@ -788,7 +836,7 @@ export const MERGE_MANAGED_FILES = new Set([
  *  clobbering the canonical common file just laid down). One SSOT for both
  *  consumers; extend here, never with a local hand list. (T-20260917-009,
  *  design docs/designs/2026-09-17-governance-backlog-batch-design.md) */
-export const SCAFFOLD_COMMON_OWNED_FILES = new Set(["docs/context.md"]);
+export const SCAFFOLD_COMMON_OWNED_FILES = new Set(["docs/context.md", "docs/security.md"]);
 
 const OVERWRITE_FILES = new Set(["docs/phase-definitions.md", "docs/security.md"]);
 
@@ -813,6 +861,39 @@ const KNOWN_TOP_DIRS = new Set([
   "memory",
   "node_modules",
 ]);
+
+/** True when a top-level directory name is owned by a dedicated pass (so the generic
+ *  VARIANT ASSET DIRS enumerator must not claim it). Exported for the upgrade engine's
+ *  templates/common enumeration (2026-12-09-fleet-delivery-integrity Defect 2). */
+export function isKnownTopDir(name: string): boolean {
+  return KNOWN_TOP_DIRS.has(name);
+}
+
+/**
+ * templates/common top-level asset directories the VARIANT ASSET DIRS pass must ALSO
+ * deliver (2026-12-09-fleet-delivery-integrity Defect 2). The pass historically
+ * enumerated only `templates/<variant>` top-level dirs, so common-owned dirs outside
+ * KNOWN_TOP_DIRS (schemas/, decisions/, governance/, process/) were delivered by NOBODY:
+ * not TEMPLATE TREE SYNC (they are not under docs/), not VARIANT ASSET DIRS (not
+ * enumerated).
+ *
+ * Rules, in priority order:
+ *  - a VARIANT template dir of the same name wins (`variantDirNames` exclusion) — the
+ *    variant owns the shape and the common copy must not shadow it;
+ *  - a KNOWN_TOP_DIRS name is excluded — a dedicated pass owns that content;
+ *  - a name in `exclude` (the engine's VARIANT_ASSET_DIR_SKIP set) is excluded.
+ * Per-file pass-identity filtering (resolveClaim) still gates every delivered file, so
+ * e.g. procedures/** can never slip through even if this list were wrong.
+ * Pure; input order preserved (callers sort for stable output).
+ */
+export function deliverableCommonAssetDirs(
+  commonDirNames: readonly string[],
+  variantDirNames: readonly string[],
+  exclude: ReadonlySet<string>,
+): string[] {
+  const variantSet = new Set(variantDirNames);
+  return commonDirNames.filter((name) => !variantSet.has(name) && !KNOWN_TOP_DIRS.has(name) && !exclude.has(name));
+}
 
 function underDir(rel: string, dir: string): boolean {
   return rel === dir || rel.startsWith(`${dir}/`);
@@ -1109,7 +1190,7 @@ export const SCHEMA_TEMPLATE_OWNED_KEYS = ["$schema", "version", "description"] 
  *  pair and fails the gate. The template value lands; divergence is logged
  *  (TEMPLATE_DELTA INFO), never withheld. Everything else (notably
  *  `designLint`, the protected token-debt class) stays project-wins. */
-export const SCHEMA_TEMPLATE_AUTHORITATIVE_KEYS = ["models", "platform_surfaces"] as const;
+export const SCHEMA_TEMPLATE_AUTHORITATIVE_KEYS = ["models", "platform_surfaces", "orca_routes"] as const;
 
 /** One withheld template change: a shared-block leaf whose final (project-won) value
  *  differs from the template's value. The engine turns these into TEMPLATE_DELTA
@@ -1233,7 +1314,7 @@ function recordTemplateAuthoritativeDeltas(t: unknown, p: unknown, path: string,
  *  1. Template-owned — K absent from the project copy, plus the metadata scalars
  *     `$schema`/`version`/`description`: the template value lands verbatim.
  *  2. Template-authoritative (U-20261101-001) — K in SCHEMA_TEMPLATE_AUTHORITATIVE_KEYS
- *     (`models`, `platform_surfaces`) and present on both sides: the template value
+ *     (`models`, `platform_surfaces`, `orca_routes`) and present on both sides: the template value
  *     lands verbatim (it pairs with template-managed prose downstream); every
  *     divergence is recorded as a TEMPLATE_DELTA INFO row.
  *  3. Project-owned — K present only in the project copy: preserved untouched.
@@ -1711,6 +1792,7 @@ export const PIPELINE_ARTIFACT_PATHS: readonly string[] = [
   ".claude/last-upgrade-delivery.json",
   ".claude/last-upgrade-pr-body.md",
   "scripts-snapshot.json",
+  ".tool-versions",
 ];
 
 export function isPipelineArtifact(rel: string): boolean {
@@ -1859,10 +1941,42 @@ export type DecisionVerdict =
   // CLEAN managed-body merge of a legacy resolved agent copy whose template
   // counterpart is stub-shaped, the project copy converts to the stub shape
   // (frontmatter-superset guard; a dirty merge never converts).
-  | "STUB_SHAPE_CONVERSION";
+  | "STUB_SHAPE_CONVERSION"
+  | "PROJECT_DIVERGENCE_ACCEPTED"
+  | "PROJECT_KEEP_STALE"
+  | "PROJECT_KEEP_REVOKED"
+  // Fleet-delivery integrity (2026-12-09, T-20261209-001, design
+  // docs/designs/2026-12-09-fleet-delivery-integrity-design.md Defect 2): a
+  // templates/common top-level asset directory (outside KNOWN_TOP_DIRS, so no
+  // dedicated pass claims it) was enumerated by the VARIANT ASSET DIRS pass —
+  // the row names the directory so the delivery channel is auditable.
+  | "COMMON_DIR_DELIVERY"
+  // U-006a (2026-12-09, design docs/designs/2026-12-09-delivery-truthfulness-
+  // local-patch-and-manifest-coverage-design.md): a file carrying LOCAL-PATCH
+  // markers has project-authored divergent blocks that no marker covers — the
+  // coverage measurement is report-only (WARN never blocks; ERROR does).
+  | "LOCAL_PATCH_COVERAGE"
+  // U-006b: a JSON_MERGE target whose deep merge is a no-op — the file is
+  // delivered and in sync; the INFO row names it (and the project-only entries
+  // the merge preserved) so an in-sync platform settings file is visible.
+  | "JSON_IN_SYNC"
+  // U-007(C): an extends-stub path whose project body equals the composed
+  // canonical body — recorded ALONGSIDE the delivery verdict (STUB_SKIP) so the
+  // composed-body canonical is provable from the decision log.
+  | "STUB_RESOLVED_IN_SYNC"
+  // U-007(C): an extends-stub path whose project body diverges from the
+  // composed canonical body — the real line delta is named; WARN, report-only
+  // (the existing D4 CONFLICT behaviour for project-authored bodies is
+  // unchanged).
+  | "STUB_RESOLVED_DRIFT";
 
 export const DECISION_SEVERITY_CONTRACT: Record<DecisionVerdict, DecisionSeverity> = {
   BASE_SECTION_SEEDED: "INFO",
+  COMMON_DIR_DELIVERY: "INFO",
+  LOCAL_PATCH_COVERAGE: "WARN",
+  JSON_IN_SYNC: "INFO",
+  STUB_RESOLVED_IN_SYNC: "INFO",
+  STUB_RESOLVED_DRIFT: "WARN",
   NEW: "INFO",
   UPDATE: "INFO",
   ADOPT: "INFO",
@@ -1905,6 +2019,9 @@ export const DECISION_SEVERITY_CONTRACT: Record<DecisionVerdict, DecisionSeverit
   UNREGISTERED_SCRIPT: "ERROR",
   SYNC_TEMPLATE_ADVANCE: "INFO",
   STUB_SHAPE_CONVERSION: "INFO",
+  PROJECT_DIVERGENCE_ACCEPTED: "WARN",
+  PROJECT_KEEP_STALE: "ERROR",
+  PROJECT_KEEP_REVOKED: "INFO",
 };
 
 /** One decision entry of the unified decision log (design §7 schema). */
@@ -1920,6 +2037,11 @@ export interface DeliveryDecision {
   /** E4: the explicit grant that produced this row (adopt-template glob). Lets L1 and
    *  audits find granted overwrites without parsing `detail`. */
   grant?: "adopt-template" | "backport-ack";
+  /** Hashes captured for a reviewed keep-project decision. */
+  reviewedHashes?: {
+    projectSha256: string;
+    effectiveTemplateSha256: string;
+  };
 }
 
 /** Per-file delivered-baseline provenance (design D1): SHA-256 of the delivered
@@ -2044,6 +2166,66 @@ export interface DeliveryManifestV2 {
   engineVersion?: string;
 }
 
+/** Hash-pinned evidence for a project-owned divergence deliberately retained. */
+export interface ProjectKeepEntry {
+  status: "accepted-divergence";
+  acceptedAt: string;
+  projectSha256: string;
+  effectiveTemplateSha256: string;
+  templateSource: string;
+  templateVersion: string;
+  reviewHash: string;
+  priorBaseline: DecisionBaseline | null;
+}
+
+/** Delivery manifest v3. Normal delivery files and baselines retain v2 semantics. */
+export interface DeliveryManifestV3 extends Omit<DeliveryManifestV2, "schemaVersion"> {
+  schemaVersion: 3;
+  projectKeeps: Record<string, ProjectKeepEntry>;
+}
+
+export type DeliveryManifestV1 = {
+  schemaVersion?: 1;
+  files?: string[];
+  baselines?: Record<string, DecisionBaseline>;
+  tombstones?: Record<string, TombstoneEntry>;
+  decisions?: DeliveryDecision[];
+  [key: string]: unknown;
+};
+
+export type DeliveryManifest = DeliveryManifestV1 | DeliveryManifestV2 | DeliveryManifestV3;
+
+/** Thrown rather than ignored so an older writer cannot discard a newer contract. */
+export class UnsupportedDeliveryManifestVersionError extends Error {
+  constructor(version: unknown) {
+    super(`unsupported delivery manifest schemaVersion ${JSON.stringify(version)} (supported: 1, 2, 3)`);
+    this.name = "UnsupportedDeliveryManifestVersionError";
+  }
+}
+
+/** Strictly parse the manifest contract while retaining v1/v2 compatibility. */
+export function parseDeliveryManifest(raw: string): DeliveryManifest {
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("delivery manifest must be a JSON object");
+  }
+  const value = parsed as Record<string, unknown>;
+  const version = value.schemaVersion;
+  if (version === undefined || version === 1) return value as DeliveryManifestV1;
+  if (version === 2) return value as unknown as DeliveryManifestV2;
+  if (version === 3) {
+    const keeps = value.projectKeeps;
+    if (!keeps || typeof keeps !== "object" || Array.isArray(keeps)) {
+      throw new Error("schemaVersion 3 delivery manifest requires a projectKeeps object");
+    }
+    return value as unknown as DeliveryManifestV3;
+  }
+  if (typeof version === "number" && Number.isInteger(version) && version > 3) {
+    throw new UnsupportedDeliveryManifestVersionError(version);
+  }
+  throw new Error(`invalid delivery manifest schemaVersion ${JSON.stringify(version)}`);
+}
+
 /** How a project file relates to its delivered baseline and today's deliverable (design D1). */
 export type ProjectStateClassification =
   | "UNTOUCHED"
@@ -2065,6 +2247,61 @@ export interface ProjectStateVerdict {
 /** SHA-256 of UTF-8 content (baseline keys, decision-log fingerprints). */
 export function sha256Hex(content: string): string {
   return createHash("sha256").update(content, "utf8").digest("hex");
+}
+
+/** Validate a single normalized POSIX project-relative path; this is not a glob parser. */
+export function exactProjectRelativePath(path: string): string {
+  if (
+    !path ||
+    path.startsWith("/") ||
+    path.startsWith("\\") ||
+    /^[A-Za-z]:/.test(path) ||
+    path.includes("\\") ||
+    /[\0-\x1f\x7f]/.test(path) ||
+    [...path].some((ch) => "*?[]{}!()+@".includes(ch))
+  ) {
+    throw new Error("path must be one normalized exact project-relative path");
+  }
+  const segments = path.split("/");
+  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) {
+    throw new Error("path must not contain empty, '.' or '..' segments");
+  }
+  return path;
+}
+
+export interface ProjectKeepReviewTuple {
+  path: string;
+  projectIdentity: string;
+  variant: string;
+  projectSha256: string;
+  effectiveTemplateSha256: string;
+  templateSource: string;
+  templateVersion: string;
+  priorBaseline: DecisionBaseline | null;
+}
+
+/** Stable review pin over the exact project/template/identity/baseline tuple. */
+export function projectKeepReviewHash(tuple: ProjectKeepReviewTuple): string {
+  const canonical = {
+    path: exactProjectRelativePath(tuple.path),
+    projectIdentity: tuple.projectIdentity,
+    variant: tuple.variant,
+    projectSha256: tuple.projectSha256,
+    effectiveTemplateSha256: tuple.effectiveTemplateSha256,
+    templateSource: tuple.templateSource,
+    templateVersion: tuple.templateVersion,
+    priorBaseline: tuple.priorBaseline,
+  };
+  const sortObjectKeys = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(sortObjectKeys);
+    if (!value || typeof value !== "object") return value;
+    return Object.fromEntries(
+      Object.keys(value as Record<string, unknown>)
+        .sort()
+        .map((key) => [key, sortObjectKeys((value as Record<string, unknown>)[key])]),
+    );
+  };
+  return sha256Hex(JSON.stringify(sortObjectKeys(canonical)));
 }
 
 /**
@@ -2172,6 +2409,43 @@ export function contentEquivalentText(text: string): string {
   }
   const body = text.slice(fm[0].length);
   return `---\n${kept.join("\n")}\n---${body}`.replace(/@version\s+\d+\.\d+\.\d+/, "@version");
+}
+
+/** v1.66.0 (U-007(C), design 2026-12-09-delivery-truthfulness-…): the BODY of
+ *  an agent/markdown file for composed-body comparison — frontmatter stripped
+ *  entirely (composed stubs own the frontmatter), CRLF normalized, trailing
+ *  blank lines dropped. Line-leading whitespace inside the body is preserved:
+ *  indentation can change Markdown semantics. Pure. */
+export function composedBodyText(text: string): string {
+  const normalized = text.replace(/\r\n/g, "\n");
+  const fm = normalized.match(/^---\n[\s\S]*?\n---(?:\n|$)/);
+  return (fm ? normalized.slice(fm[0].length) : normalized).replace(/\n+$/, "");
+}
+
+/** True when a project file's body equals the composed-canonical body of an
+ *  extends-stub path (U-007(C)). Only the body is compared — the stub and the
+ *  project carry different frontmatter by design. Pure; never writes. */
+export function composedBodyEquivalent(projectContent: string, composedContent: string): boolean {
+  return composedBodyText(projectContent) === composedBodyText(composedContent);
+}
+
+/** Count of differing body lines (multiset symmetric difference) — the "real
+ *  line delta" named by a STUB_RESOLVED_DRIFT row. Pure; never writes. */
+export function composedBodyLineDelta(projectContent: string, composedContent: string): number {
+  const count = (text: string): Map<string, number> => {
+    const map = new Map<string, number>();
+    for (const line of composedBodyText(text).split("\n")) {
+      if (line.trim() === "") continue;
+      map.set(line, (map.get(line) ?? 0) + 1);
+    }
+    return map;
+  };
+  const a = count(projectContent);
+  const b = count(composedContent);
+  let delta = 0;
+  for (const [line, n] of a) delta += Math.abs(n - (b.get(line) ?? 0));
+  for (const [line, n] of b) if (!a.has(line)) delta += n;
+  return delta;
 }
 
 export function classifyProjectState(
@@ -2925,11 +3199,33 @@ function contextAnchor(lines: string[], claimed: boolean[], idx: number): string
  * I1 zones and I2 marker sections are never diffed (I1 is engine-owned and
  * delivered as today; I2 is project state per Q2).
  */
-export function censusInstructionRegions(
-  rel: string,
-  projectContent: string,
-  templateContent: string,
-): InstructionCensus {
+/** One divergent out-of-zone block (U-006a, design 2026-12-09-delivery-
+ *  truthfulness-…). `start`/`end` are ORIGINAL project line indexes
+ *  (end-exclusive); a `removed` block is a zero-length insertion point where
+ *  the template content would sit (`start === end`), so a marker on the two
+ *  lines immediately above still covers it. */
+export interface DivergentBlock {
+  kind: "added" | "removed";
+  start: number;
+  end: number;
+  lines: string[];
+}
+
+interface CensusHunk extends DivergentBlock {
+  /** First project line index — the nearest-heading anchor. */
+  at: number;
+}
+
+interface CensusAnalysis {
+  hunks: CensusHunk[];
+  syncLines: number;
+  total: number;
+  projAll: string[];
+  claimedFlags: boolean[];
+}
+
+/** Shared out-of-zone LCS analysis for the instruction census. Pure. */
+function analyzeInstructionCensus(projectContent: string, templateContent: string, rel: string): CensusAnalysis {
   const projRegions = scanInstructionRegions(projectContent, rel);
   const tplRegions = scanInstructionRegions(templateContent, rel);
 
@@ -2979,12 +3275,13 @@ export function censusInstructionRegions(
           : Math.max(dp[(i + 1) * (m + 1) + j]!, dp[i * (m + 1) + j + 1]!);
     }
   }
-  interface Hunk {
+  interface RawHunk {
     kind: "added" | "removed";
     lines: string[];
     at: number;
+    end: number;
   }
-  const raw: Hunk[] = [];
+  const raw: RawHunk[] = [];
   let syncLines = 0;
   {
     let i = 0;
@@ -2995,34 +3292,70 @@ export function censusInstructionRegions(
         i++;
         j++;
       } else if (dp[(i + 1) * (m + 1) + j]! >= dp[i * (m + 1) + j + 1]!) {
-        raw.push({ kind: "added", lines: [a[i]!], at: proj[i]!.at });
+        const at = proj[i]!.at;
+        raw.push({ kind: "added", lines: [a[i]!], at, end: at + 1 });
         i++;
       } else {
-        raw.push({ kind: "removed", lines: [b[j]!], at: proj[Math.min(i, n - 1)]?.at ?? 0 });
+        const at = proj[Math.min(i, n - 1)]?.at ?? 0;
+        raw.push({ kind: "removed", lines: [b[j]!], at, end: at });
         j++;
       }
     }
     while (i < n) {
-      raw.push({ kind: "added", lines: [a[i]!], at: proj[i]!.at });
+      const at = proj[i]!.at;
+      raw.push({ kind: "added", lines: [a[i]!], at, end: at + 1 });
       i++;
     }
     while (j < m) {
-      raw.push({ kind: "removed", lines: [b[j]!], at: proj[Math.min(i, n - 1)]?.at ?? 0 });
+      const at = proj[Math.min(i, n - 1)]?.at ?? 0;
+      raw.push({ kind: "removed", lines: [b[j]!], at, end: at });
       j++;
     }
   }
   // Merge hunks separated by fewer than 3 common lines (same kind merges;
   // opposite kinds stay adjacent rows) so a one-word edit does not shrapnel
   // into per-line rows.
-  const hunks: Hunk[] = [];
+  const hunks: CensusHunk[] = [];
   for (const h of raw) {
     const last = hunks[hunks.length - 1];
     if (last && last.kind === h.kind && h.at - last.at < 6) {
       last.lines.push(...h.lines);
+      last.end = Math.max(last.end, h.end);
     } else {
-      hunks.push({ ...h, lines: [...h.lines] });
+      hunks.push({ kind: h.kind, start: h.at, end: h.end, at: h.at, lines: [...h.lines] });
     }
   }
+  return { hunks, syncLines, total: n, projAll, claimedFlags };
+}
+
+/**
+ * U-006a (design 2026-12-09-delivery-truthfulness-…): the divergent out-of-zone
+ * blocks of one instruction file, as a pure value. `censusInstructionRegions`
+ * builds its decision rows from this same analysis, so the block census and the
+ * row text can never drift apart. `added` = project-authored (EVOLVED_REGION
+ * material); `removed` = template content absent from the project
+ * (TEMPLATE_AHEAD_REGION material — a SEPARATE class, never counted against
+ * LOCAL-PATCH marker compliance).
+ */
+export function censusDivergentBlocks(projectContent: string, templateContent: string, rel: string): DivergentBlock[] {
+  return analyzeInstructionCensus(projectContent, templateContent, rel).hunks.map((h) => ({
+    kind: h.kind,
+    start: h.start,
+    end: h.end,
+    lines: h.lines,
+  }));
+}
+
+export function censusInstructionRegions(
+  rel: string,
+  projectContent: string,
+  templateContent: string,
+): InstructionCensus {
+  const { hunks, syncLines, total, projAll, claimedFlags } = analyzeInstructionCensus(
+    projectContent,
+    templateContent,
+    rel,
+  );
 
   if (hunks.length === 0) {
     return { rows: [], divergent: false };
@@ -3034,7 +3367,7 @@ export function censusInstructionRegions(
     {
       verdict: "REGION_IN_SYNC",
       severity: "INFO",
-      detail: `${syncLines} of ${n} out-of-zone lines byte-equal — in-sync regions carry no write channel; ${hunks.length} divergent block(s) below`,
+      detail: `${syncLines} of ${total} out-of-zone lines byte-equal — in-sync regions carry no write channel; ${hunks.length} divergent block(s) below`,
     },
   ];
   for (const h of hunks) {
@@ -3153,4 +3486,20 @@ export function classifyPermissionWidenings(template: unknown, project: unknown)
     }
   }
   return [...out.values()];
+}
+
+/** U-006c (design 2026-12-09-delivery-truthfulness-…): the template
+ *  `permissions.deny` entries ABSENT from the project copy — a posture
+ *  regression when non-empty (the merge re-adds them, but the project had lost
+ *  a template deny guard). Pure; never mutates input. Entries are returned in
+ *  template order, deduped. */
+export function missingTemplatePermissionDeny(template: unknown, project: unknown): string[] {
+  const append = (root: unknown): string[] => {
+    const perms = isPlainObject(root) && isPlainObject(root.permissions) ? root.permissions : {};
+    return Array.isArray(perms.deny) ? perms.deny.filter((x): x is string => typeof x === "string") : [];
+  };
+  const tDeny = append(template);
+  if (tDeny.length === 0) return [];
+  const pDeny = new Set(append(project));
+  return [...new Set(tDeny.filter((entry) => !pDeny.has(entry)))];
 }

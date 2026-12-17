@@ -1,4 +1,239 @@
-// @version 1.59.0
+// @version 1.67.1
+// v1.67.1 (2026-12-14, U-20261214-002): the memory session marker never carries
+//          `branch=HEAD`. On a detached checkout `rev-parse --abbrev-ref HEAD`
+//          prints the literal string "HEAD", which used to become the marker key
+//          — a junk block in the merged day log, and one shared pseudo-branch
+//          for every detached run's replace-vs-append decision. An unresolved or
+//          "HEAD" name now resolves to `detached-<short-sha>`; when the short
+//          sha cannot be read either, no marker is emitted and the legacy append
+//          path runs.
+// v1.67.0 (2026-12-14, T-20261214-002 — spec
+//          docs/designs/2026-12-14-skill-surface-preconvergence-design.md). Four
+//          same-class pre-convergence gaps, each verified in this file before the
+//          change: a skill version bump needed four hand-edited registries and
+//          stopped /sync on gates no step could reach.
+//          (1) NEW STEP 3.89c — skill-surface pre-convergence, between 3.89b and
+//          3.9: the registry convergence that sat at 4.63 (AFTER the blocking 3.9
+//          gate) now also runs before it, so the SKILLS.md version/reviewed drift
+//          the 3.9 skill audit blocks on is healed before the gate reads it.
+//          (2) 3.89c also runs the L1→L2 shadow heal (`sync-skills-to-l2.ts
+//          --apply`, unscoped = every co-* variant) — dev-sync previously never
+//          invoked that reconciler, so undeclared variant shadows drifted with no
+//          signal and no healer. Gated on this run's change set touching
+//          skills/** or templates/*/skills/** (a full apply is only worth its cost
+//          when a skill surface moved), explicit and documented; non-fatal WARN on
+//          failure; skipped when the script is absent (L0-only file).
+//          (3) STEP 4.6 passes `--all-variants` at a workspace root, so the variant
+//          template platform mirrors are refreshed in the same pass and no longer
+//          lag the root dirs (validate-templates VA-07 collectMirrorVersionMismatches
+//          read a surface /sync never wrote). A delivered project has no templates/
+//          tree and keeps the single-root invocation. The write count is reported.
+//          (4) 4.63's registry script gained the docs/templates/common-contract.json
+//          version generator (surface 5), so C-CM-03/03b no longer need a hand
+//          edit; it runs in 3.89c too.
+//          NEW STEP 4.62b — the same shadow heal re-runs after 4.62's cascade
+//          re-publish and before 4.63: a pre-3.9 heal can only see common as it
+//          stood before 4.5/4.62 rewrote it, so without the second pass a bump
+//          converged only on the NEXT run (the manual-between-runs dance this
+//          ticket removes). Both passes are idempotent; a converged second run is
+//          a documented no-op.
+// v1.66.4 (2026-12-14, spec docs/designs/2026-12-14-skill-review-single-writer-design.md):
+//          step 3.96c passes skill-session-review.ts an argv array; the script is
+//          report-only unless SKILL_REVIEW_AGGREGATE=1 adds --aggregate (and
+//          forwards SKILL_SESSION_REVIEW_DATE as --date), so the runner's
+//          close-out sync is the single writer for the previous day's
+//          memory/skill-review/<date>.md. The step stays non-fatal and its WARN
+//          now carries the script's guard line.
+// v1.66.3 (2026-12-12, design docs/designs/2026-12-12-memory-archive-weekly-maintenance-design.md):
+//          step 3.8 (memory archival) retired from /sync — archival is now the
+//          weekly maintenance action `bun scripts/archive-memory.ts` (report:
+//          `--dry-run`), so PR diffs no longer carry memory deletions. No other
+//          step or gate changes.
+// v1.66.2 (2026-12-12, U-20261212-001): detect merge state via Git worktree paths and fail closed when conflict inspection fails.
+// v1.66.1 (2026-12-09, U-20261209-001 follow-up on the same PR): the
+//          landed-history guard keys on the MERGE BASE with origin/main, not on
+//          HEAD — a block on the base branch is the history a PR diff shows as
+//          pre-existing (spared), while a block committed only on the current
+//          branch is this PR's own artifact and is still replaced, so a
+//          re-synced PR never carries two own-branch blocks or a removal.
+// v1.66.0 (2026-12-09, U-20261209-001 — upstream co-security, design
+//          docs/designs/2026-12-09-memory-fused-block-fixpoint-design.md): step 2
+//          and the `--fix-structure` repair now agree on ONE canonical block
+//          boundary — marker (if any) + `## Session Summary` + body. Three
+//          additive writer fixes close the fix/re-fuse loop reported from
+//          co-security (fused at line N -> --fix-structure inserts `---` ->
+//          next dev-sync fuses the same line again):
+//            (1) the append path derives its separator from the bytes on disk
+//                instead of `existsSync`: an existing EMPTY day log no longer
+//                gets a leading `---` and a log already ending on a dangling
+//                separator no longer gets a second one (both were Arm B
+//                `malformed-result` findings the repair cannot clear);
+//            (2) the replace path emits its own separator when the segment it
+//                rewrites has NO boundary before it (the orphan-marker shape the
+//                pre-1.1.0 repair left behind), so a replacement can never fuse
+//                with the block above it — the re-fusion leg of the loop;
+//            (3) a same-branch segment whose block is already on the merge base
+//                (origin/main) is LANDED history and is spared verbatim (the run
+//                appends its own block instead), so the O-4 same-day dedupe can
+//                no longer delete the record of an earlier landed sync (live:
+//                co-security 88c2b30 dropped the ARTEX-audit block, which step
+//                3.88 Arm A then reported as owed). A block committed only on
+//                THIS branch is still replaced, so a re-synced PR stays purely
+//                additive. A collapsed tail segment also no longer
+//                leaves a dangling separator behind.
+//          Every existing gate is preserved and untouched: fused-heading
+//          detection, Arm A/Arm B, the owed-set sparing, the owner-acknowledge
+//          baseline and the locked-restore pointer. Pinned by
+//          tests/unit/dev-sync-memory-fused-fixpoint.test.ts.
+// v1.65.1 (2026-12-08, U-20261208-001 follow-up): the landed-block guard builds
+//          its git object spec with POSIX separators — a Windows `path.join`
+//          separator made `git show HEAD:memory\\2026-...md` miss, so a landed
+//          markerless block read as unlanded and was adopted (Windows CI B-T7b).
+// v1.65.0 (2026-12-08, U-20261208-001 — upstream co-security #240/#247/#248/#249):
+//          the rich-block skip path now EMITS THE MARKER. Step 2's legacy
+//          exact-subject skip matched a hand-written ("rich") session block that
+//          carried the same derived subject but no
+//          `<!-- dev-sync:session branch=... -->` marker, suppressed this run's
+//          marked append, and the PR landed the pipeline's own block without the
+//          marker. merge-gate refused its own artifact ('marker_mismatch'), so
+//          every sync on an affected project had to bypass the gate. The path now
+//          adopts the block — the marker line is inserted above its
+//          '## Session Summary' heading, exactly as the append path emits it —
+//          and skips the duplicate append. A block that already exists on the
+//          merge base (origin/main, falling back to HEAD) is LANDED history and
+//          is left byte-identical (claiming it would rewrite landed bytes, the
+//          shape the gate holds); that run keeps the append. Pinned by B-T7 in
+//          tests/unit/dev-sync-rerun-hygiene.test.ts.
+// v1.64.1 (2026-12-07, T-20261207-017 — same spec, follow-up found while
+//          landing): the step-2 replace path gains the FUSED-ADJACENCY GUARD.
+//          A segment is scanned from this branch's marker to the next '\n---\n'
+//          or EOF, so a day log where another branch's marker follows this
+//          branch's block with NO separator between them reads as ONE segment —
+//          and the replace deleted the foreign block. Observed live on PR #2470:
+//          merging main into the branch concatenated the two EOF appends, and
+//          the next '/sync --conclude-merge' run replaced our segment with the
+//          fresh block, dropping pr/20261207-t014-ticket-close's landed block
+//          (step 3.88 then reported two dropped-block findings — the gate
+//          working as designed). Such a segment is not provably this branch's:
+//          it is now left verbatim with a WARN naming the fused shape and the
+//          'verify-memory.ts --fix-structure' repair, the run falls through to
+//          the append path, and the summary line gains a 'left N fused' field
+//          (the all-fused case reports the count before the append line). The
+//          healthy-path replace, the owed-set sparing and the marker-keyed
+//          boundary are untouched. Pinned by BA-T6 in
+//          tests/unit/dev-sync-branch-aware-memory-arms.test.ts.
+// v1.64.0 (2026-12-07, T-20261207-017 — spec
+//          docs/designs/2026-12-07-devsync-branch-aware-memory-arms-design.md):
+//          both memory arms that EDIT an existing session block now address it by
+//          its branch marker instead of by its text. Measured on PR #2463: step
+//          6.9's summary-header rewrite matched the FIRST '## Session Summary'
+//          line equal to the step-1 message and rewrote
+//          pr/20261207-exec-closure-merge-gate's LANDED block (11 -> 12 files)
+//          instead of the current branch's; step 2's legacy same-subject skip then
+//          matched that same foreign text and suppressed the current branch's own
+//          block, so the run settled with the wrong block updated and its own
+//          missing (the operator restored the foreign block by hand). That is the
+//          exact diff shape merge-gate.ts v1.3.0 keeps HELD for a human merge
+//          (21 foreign-marker removals over 200 merges, 0 self-marker removals).
+//          Fix: in-file helper findSessionSummaryHits() resolves every hit's owner
+//          branch from the marker line immediately preceding the heading (strict
+//          adjacency; null = markerless/legacy). (a) step 6.9 rewrites ONLY a hit
+//          whose branch equals this run's ref; a foreign/markerless match is left
+//          byte-identical with a WARN naming its owner; an unresolved ref
+//          rewrites nothing. The MEMORY.md index refresh and restage are
+//          unchanged (not block edits). (b) step 2's legacy exact-subject skip
+//          applies only to a hit proven to be this branch's — another branch's
+//          same-subject block no longer suppresses our append; the ambiguous case
+//          appends with a DIM line. Markerless same-subject blocks therefore no
+//          longer suppress (a duplicate block is recoverable and structurally
+//          valid; a suppressed block is a lost run record) — the only behaviour
+//          change on the markerless path. No new skip env exists; the replace path
+//          and the owed-block sparing are untouched. Pinned by
+//          tests/unit/dev-sync-branch-aware-memory-arms.test.ts BA-T1..T5 and the
+//          updated B-T7 in tests/unit/dev-sync-rerun-hygiene.test.ts.
+// v1.63.0 (2026-12-07, T-20261207-001 — spec docs/designs/2026-12-07-citation-resolution-design.md,
+//          step-3.87 comment below): step 3.87 resolves a cited id against commit history
+//          (helpers/ticket-drift.ts v1.3.0) after a live-store/archive miss, closing the
+//          3.87/3.88 citation deadlock. Comment/step-documentation change only in this file;
+//          exit semantics unchanged (dev-sync exits 1 only on the "fatal" verdict).
+//          v1.62.0 (2026-12-06, spec docs/designs/2026-12-06-ticket-identity-reconcile-design.md
+//          §3.7): new step 3.89b — ticket identity reconcile, inserted after 3.89
+//          (skill-graph pre-convergence) and before 3.9 (spec-check). Runs
+//          `ticket.ts reconcile --check`: read-only and lock-free, per the 3.x
+//          band's stated contract (gates never write the store), so it may report a
+//          snapshot a concurrent create has already changed — the next sync re-runs
+//          it. Guarded on scripts/ticket.ts existing (ticket machinery is L0-only;
+//          a delivered project copy skips cleanly). The gate's own exit code follows
+//          TICKET_RECONCILE_MODE — report (default, unset/empty) always exits 0;
+//          enforce exits 1 on a blocking class; any other value fails loudly. The
+//          step fails on a nonzero child exit, so a mode typo is loud rather than a
+//          silent skip. v1.61.2 (2026-12-05, project-preserving upgrade dispositions): auto-E5
+//          reads the v1/v2/v3 delivery manifest contract and refuses unsupported
+//          newer manifest schemas rather than attributing unknown state.
+// v1.61.1 (2026-12-04, IC-01 fix on the v1.61.0 delivery): the step-3.865
+//          ticket-store wiring drops the static `import type { TryMirrorResult }`
+//          — ticket-store.ts is L0-only and even a type-only static import
+//          trips validate-templates IC-01's static-import scan (the collector
+//          regex cannot know type imports erase at runtime). The result type
+//          is now a local structural mirror beside the step; the runtime
+//          dependency stays the guarded dynamic import with the computed
+//          specifier. No behavior change; the structural pin in
+//          tests/unit/repo-integrity.test.ts now asserts NO static import
+//          survives.
+// v1.61.0 (2026-12-04, T-20261202-018 + T-20261202-024 — designs
+//          docs/designs/2026-12-04-memory-union-fused-block-design.md and
+//          docs/designs/2026-12-04-dev-sync-config-delta-classification-design.md,
+//          both approved per DEC-20261204-01). Four changes:
+//          (1) gate 4.88 Arm 1 CLASSIFIES the local-scope config delta via
+//          repo-integrity v1.2.0 `classifyRepoConfigDelta` (own-branch captured
+//          into the start snapshot by snapshotRepoConfig v1.2.0):
+//          benign-concurrent (every row is `branch.<foreign>.merge|remote` —
+//          git's own switch/checkout bookkeeping written by concurrent
+//          worktrees/agents) prints a LOUD WARN block listing every row
+//          verbatim and does NOT fail; every other delta keeps the EXACT
+//          v1.59.1 FATAL path, wording and exit — the wt: per-worktree scope
+//          stays ANY-delta-FATAL and there is still no environment skip path.
+//          (2) NEW step 3.865 — fresh-worktree ticket-store bootstrap, BEFORE
+//          3.87 and explicitly OUTSIDE the read-only/lock-free 3.x band (the
+//          2026-11-29 AUTO-MIRROR RULING rejected IMPLICIT in-band mirroring;
+//          this step is explicit, bounded and reports as its own step): when
+//          memory/ exists AND `git worktree list --porcelain` says this cwd is
+//          a linked worktree with an existing main checkout AND the 3.87
+//          detector (driftCheck, same definition) finds cited ids resolving
+//          NOWHERE under cwd, remediate ONLY via
+//          ticket-store v1.22.0 `tryMirrorTicketStoreAbsentOnly(mainRoot, cwd)`
+//          — absent-only apply (never overwrites) under the source pair lock
+//          with a 1500ms try-lock; lock occupation skips with guidance (never
+//          wedges); a non-lock mirror failure fails THIS step (distinct from
+//          3.87's verdict; 3.87 detection/exit semantics unchanged). Workspace
+//          config toggle: docs/governance/dev-sync.json
+//          `{"bootstrap_ticket_store": false}` disables; absent file/key
+//          defaults ON; silent on the main checkout.
+//          (3) step 3.88 Arm A remedy (memory-union design §3.3): a finding
+//          group whose merge commit carries a fused block (the
+//          fused-heading finding) now gets the fused-blob remedy — the named
+//          debt is almost certainly the fused blob's second half; insert the
+//          missing `---` before the second `## Session Summary` heading or run
+//          `bun scripts/verify-memory.ts --fix-structure`; do NOT append a
+//          duplicate (satisfies nothing while the blob remains). The
+//          genuinely-absent-block guidance (verbatim restore / restore-file /
+//          mirror-store) is unchanged and still prints for dropped-block
+//          findings.
+//          (4) step 3.88 Arm B (memory-union design §3.4): the FATAL print
+//          names `--fix-structure` as the mechanical repair and
+//          `--acknowledge-structure` as the owner escape hatch; a file whose
+//          ONLY findings are fused-heading AND whose fused signatures are all
+//          covered by memory/.structure-baseline.json (helper
+//          memory-structure-fix v1.0.0 `unacknowledgedFusedSignatures`)
+//          downgrades to a LOUD WARN — any content change re-arms the FATAL,
+//          and an unreadable/malformed baseline fails toward FATAL. No
+//          environment skip path exists for any of it.
+// v1.60.0 (2026-12-03, T-20261203-009): refuse a second dev-sync in any
+// linked worktree by holding a per-repository lock before the config snapshot.
+// Abandoned locks fail closed; other git writers must also coordinate.
+// v1.59.1 (2026-12-03, T-20261202-024 partial): report config changes
+//          without asserting a writer the snapshots cannot identify. The gate
+//          still blocks every delta, including sibling-branch keys.
 // v1.59.0 (2026-11-29, T-20261129-028 — spec
 //          docs/designs/2026-11-29-ticket-store-root-resolution-design.md):
 //          fresh-worktree store story for the 3.x gates. Step 3.87 resolves
@@ -711,9 +946,10 @@ import {
 } from "./lib/spec-landing.ts";
 
 import { gitCleanEnvForShell } from "./lib/git-env.ts";
+import { acquireSyncLock } from "./lib/dev-sync-lock.ts";
 import { runEnvironmentPrep } from "./lib/worktree-prep.ts";
-import { sharedPipelineFilesChanged, parseUnresolvedConflicts } from "./helpers/merge-state.ts";
-import { isDeliveredDiff, manifestHasUnresolvedErrors } from "./lib/upgrade-policy.ts";
+import { assessMergeConclusion, getMergeHeadState, sharedPipelineFilesChanged } from "./helpers/merge-state.ts";
+import { isDeliveredDiff, manifestHasUnresolvedErrors, parseDeliveryManifest } from "./lib/upgrade-policy.ts";
 import { detectVersionBumps, hasTestUnitScript } from "./helpers/version-bump.ts";
 import { changelogGateFindings } from "./helpers/changelog-duplicates.ts";
 import { runDeclaredGenerators } from "./lib/generator-manifest.ts";
@@ -728,18 +964,30 @@ import { localDateISO } from "./lib/local-date.ts";
 import { isAgentMdPath, bumpMechanicalLastUpdated } from "./helpers/agent-mechanical-date-bump.ts";
 import { driftCheck, reportDriftFindings } from "./helpers/ticket-drift.ts";
 import { owedBlocks, parseBlocks, unionScan, wellFormedScan } from "./helpers/memory-union-verify.ts";
+import { unacknowledgedFusedSignatures } from "./helpers/memory-structure-fix.ts";
+// Local structural mirror of ticket-store.ts's TryMirrorResult (v1.61.1):
+// ticket-store.ts is L0-only, and even a TYPE-ONLY static import trips the
+// IC-01 static-import scan (the collector's regex cannot know type imports
+// erase at runtime). The runtime dependency stays the guarded dynamic import
+// below; this local union only types its result.
+type TryMirrorResult =
+  | { ok: true; plan: { copyCount: number; skipCount: number } }
+  | { ok: false; lockOccupied: boolean; reason: string };
 import { classifyWorkspaceHygieneResidue, formatHygieneResidueReport } from "./lib/workspace-hygiene.ts";
 import { formatSpecCheckHint, parseAuditFailLines } from "./lib/audit-fail-hint.ts";
 import {
   assertWorkTreeHealthy,
+  classifyRepoConfigDelta,
   diffRepoConfig,
   formatRepoConfigDeltaRows,
   isEmptyRepoConfigDelta,
+  parseWorktreeList,
   resolveRogueScanBase,
   rogueScanRefusalLines,
   scanRogueCommits,
   snapshotRepoConfig,
   type RepoConfigSnapshot,
+  type WorktreeCheckoutInfo,
 } from "./lib/repo-integrity.ts";
 
 const GREEN = "\x1b[32m";
@@ -759,6 +1007,18 @@ if (path.resolve(actualCwd) !== expectedRoot) {
   console.error(`   Current:  ${actualCwd}`);
   console.error(`   Run from the workspace root: cd ${expectedRoot}`);
   if (import.meta.main) {
+    process.exit(1);
+  }
+}
+
+// Serialize dev-sync across linked worktrees before taking the config baseline.
+// The owner remains this process; never infer that a lock is stale from age.
+if (import.meta.main) {
+  try {
+    const lock = acquireSyncLock(expectedRoot);
+    process.once("exit", () => lock.release());
+  } catch (error) {
+    console.error(`${RED}❌ dev-sync: cannot acquire repository lock: ${String(error)}${RESET}`);
     process.exit(1);
   }
 }
@@ -1116,6 +1376,66 @@ try {
   console.error(`[dev-sync] Link validation check warning: ${err}`);
 }
 
+// ── Session-block branch-marker helpers (T-20261207-017, spec
+// docs/designs/2026-12-07-devsync-branch-aware-memory-arms-design.md D1) ──────
+// The two memory arms that EDIT an existing block — step 2's legacy
+// same-subject skip and step 6.9's summary-header rewrite — used to address a
+// block by its text alone. Two branches can land the same derived subject
+// ("chore: workspace sync (N files)") on one day, and text-only addressing then
+// resolves to the FIRST block in file order: measured on PR #2463, step 6.9
+// rewrote pr/20261207-exec-closure-merge-gate's landed block (11 -> 12 files)
+// and step 2's skip then suppressed the current branch's own block. A block's
+// identity is its marker line, so both arms resolve the owner branch first and
+// act only on a block whose marker equals this run's ref. A markerless (legacy)
+// block, or an unresolved ref, is INDETERMINATE — both arms skip the edit.
+const SESSION_MARKER_RE = /^<!-- dev-sync:session branch=(.+?) -->$/;
+
+interface SessionSummaryHit {
+  /** 0-based index of the block's '## Session Summary' line in content.split("\n"). */
+  lineIndex: number;
+  /** Owner branch from the marker line immediately before the heading, or null (unmarked). */
+  branch: string | null;
+}
+
+/**
+ * Every block whose summary line is exactly `subject`, with its owner branch.
+ * Strict marker adjacency: only the line immediately preceding the heading is
+ * consulted (the shape the step-2 writer emits), so a marker elsewhere in the
+ * file cannot claim a block. A multi-line subject matches nothing — no hits
+ * means no edit, the fail-closed direction.
+ */
+function findSessionSummaryHits(content: string, subject: string): SessionSummaryHit[] {
+  const target = subject.trim();
+  const lines = content.split("\n");
+  const hits: SessionSummaryHit[] = [];
+  for (let i = 0; i < lines.length - 1; i++) {
+    if ((lines[i] ?? "").replace(/\r$/, "").trim() !== "## Session Summary") continue;
+    if ((lines[i + 1] ?? "").replace(/\r$/, "").trim() !== target) continue;
+    const prev = (lines[i - 1] ?? "").replace(/\r$/, "").trim();
+    const marker = SESSION_MARKER_RE.exec(prev);
+    hits.push({ lineIndex: i, branch: marker ? (marker[1] ?? null) : null });
+  }
+  return hits;
+}
+
+/** Owner list for a skip log line — names every branch that could have owned the match. */
+function describeSessionHitOwners(hits: SessionSummaryHit[]): string {
+  return hits.map((h) => (h.branch === null ? "<no branch marker>" : `branch '${h.branch}'`)).join(", ");
+}
+
+/** One block's text from its `## Session Summary` heading to the next `---`
+ *  separator (exclusive) or EOF — the identity used to decide whether a
+ *  markerless block already exists on the merge base. */
+function sessionBlockSlice(content: string, headingLineIndex: number): string {
+  const lines = content.split("\n");
+  const out: string[] = [];
+  for (let i = headingLineIndex; i < lines.length; i++) {
+    if (i > headingLineIndex && (lines[i] ?? "").replace(/\r$/, "").trim() === "---") break;
+    out.push(lines[i] ?? "");
+  }
+  return out.join("\n").trim();
+}
+
 // Use local calendar date, not toISOString() (which is UTC) — on hosts west of
 // UTC, a run in the evening local time would otherwise land on the *next* UTC
 // day, and a run just after local midnight could still resolve to the
@@ -1166,7 +1486,110 @@ if (gitStatus) {
 let separator = "";
 const memoryFile = path.join("memory", `${date}.md`);
 if (fs.existsSync(memoryFile)) {
-  separator = "\n---\n\n";
+  // U-20261209-001 (design docs/designs/2026-12-09-memory-fused-block-fixpoint-design.md):
+  // the append below must emit EXACTLY ONE `---` boundary before this run's
+  // block. The former `existsSync` test alone was wrong in two reachable
+  // states: an existing but EMPTY day log got a LEADING separator (blocks ===
+  // separators + 1 is violated — Arm B `malformed-result`), and a log already
+  // ending on a dangling separator got a second one (empty segment, same
+  // finding). Neither is repaired by `--fix-structure` (no fused heading), so
+  // both wedged /sync. Derive the separator from the bytes on disk instead.
+  const existingAtAppend = fs.readFileSync(memoryFile, "utf-8");
+  if (existingAtAppend.trim() !== "") {
+    // An existing trailing separator already delimits the new block; anything
+    // else needs one appended before it.
+    separator = endsWithBlockSeparator(existingAtAppend) ? "\n" : "\n---\n\n";
+  }
+}
+
+/** True when the last non-blank line of `content` is a `---` block separator
+ * (the boundary an append must not duplicate). */
+function endsWithBlockSeparator(content: string): boolean {
+  const lines = content.split("\n");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = (lines[i] ?? "").replace(/\r$/, "");
+    if (line.trim() === "") continue;
+    return line.trim() === "---";
+  }
+  return false;
+}
+
+/**
+ * The day log's content on the merge base (`origin/main`) or, when no base
+ * resolves, at HEAD. Empty when neither carries the file. Used by step 2's
+ * rich-block adoption (U-20261208-001): a markerless block that already exists
+ * on the base is LANDED history and must stay byte-identical; only a block that
+ * exists solely in this working tree/branch is this session's own draft.
+ */
+async function landedMemoryContent(file: string): Promise<string> {
+  const refs: string[] = [];
+  try {
+    const base = await $`git merge-base HEAD origin/main`.quiet().nothrow();
+    const baseRef = base.exitCode === 0 ? base.stdout.toString().trim() : "";
+    if (baseRef) refs.push(baseRef);
+  } catch {
+    // Offline / no remote: fall back to HEAD below.
+  }
+  refs.push("HEAD");
+  // git pathspecs are always POSIX — a Windows `path.join` separator would make
+  // `git show HEAD:memory\2026-...md` miss and read as "not landed" (B-T7b).
+  const gitPath = file.replace(/\\/g, "/");
+  for (const ref of refs) {
+    try {
+      const spec = `${ref}:${gitPath}`;
+      const shown = await $`git show ${spec}`.quiet().nothrow();
+      if (shown.exitCode === 0) return shown.stdout.toString();
+    } catch {
+      // Unreadable ref: try the next one.
+    }
+  }
+  return "";
+}
+
+/**
+ * The day log on the MERGE BASE with `origin/main` — the history any PR diff
+ * shows as pre-existing. Used by step 2's replace path (U-20261209-001): a
+ * same-branch block that is already on the base branch must never be rewritten
+ * in place, because the rewrite permanently deletes the record of an earlier
+ * landed sync AND the merge-base diff would carry that deletion (merge-gate
+ * holds a same-branch block replacement for exactly this reason). Live:
+ * co-security commit 88c2b30 replaced the landed `branch=main` block for
+ * `docs(reports): commit the ARTEX sidecar configuration audit`, which step
+ * 3.88 Arm A then reported as a dropped block.
+ *
+ * Deliberately NOT resolved through HEAD: a block committed only on THIS branch
+ * (the same PR re-synced after a gate fix, or a `--conclude-merge` run) is this
+ * PR's own artifact, and replacing it keeps the diff purely additive — the O-4
+ * one-block-per-branch-per-day dedupe still applies to it. Empty when no merge
+ * base resolves (offline / no remote): the replace proceeds exactly as before.
+ */
+async function mergeBaseMemoryContent(file: string): Promise<string> {
+  try {
+    const base = await $`git merge-base HEAD origin/main`.quiet().nothrow();
+    const baseRef = base.exitCode === 0 ? base.stdout.toString().trim() : "";
+    if (!baseRef) return "";
+    const gitPath = file.replace(/\\/g, "/");
+    const shown = await $`git show ${baseRef}:${gitPath}`.quiet().nothrow();
+    return shown.exitCode === 0 ? shown.stdout.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
+/** True when a `---` block boundary already precedes `offset` in `content`
+ * (the last non-blank line before it is a separator, or the match starts the
+ * file). An orphaned marker — a marker left directly above a separator by the
+ * pre-1.1.0 `--fix-structure` boundary — has NO boundary before it, so the
+ * replacement block must open with its own separator or it fuses with the
+ * preceding block (U-20261209-001 re-fusion). */
+function hasBlockBoundaryBefore(content: string, offset: number): boolean {
+  const before = content.slice(0, offset).split("\n");
+  for (let i = before.length - 1; i >= 0; i--) {
+    const line = (before[i] ?? "").replace(/\r$/, "").trim();
+    if (line === "") continue;
+    return line === "---";
+  }
+  return true; // the match starts the file — nothing to separate from
 }
 
 // Session-evidence skeleton (skill review loop) — shared by the append and the B2
@@ -1199,11 +1622,27 @@ try {
   if (symbolicRes.exitCode === 0) {
     sessionBranch = symbolicRes.stdout.toString().trim();
   } else {
-    const { stdout } = await $`git rev-parse --abbrev-ref HEAD`.quiet().nothrow();
-    sessionBranch = stdout.toString().trim();
+    const abbrev = await $`git rev-parse --abbrev-ref HEAD`.quiet().nothrow();
+    sessionBranch = abbrev.exitCode === 0 ? abbrev.stdout.toString().trim() : "";
   }
 } catch (err) {
   console.error(`[dev-sync] Error: ${err}`);
+}
+// U-20261214-002: `rev-parse --abbrev-ref HEAD` prints the literal "HEAD" on a
+// detached checkout. A marker keyed `branch=HEAD` writes a junk block into the
+// day log and makes every detached run share one pseudo-branch key for the
+// replace-vs-append decision. Use a real ref-like stable key instead —
+// `detached-<short-sha>` — and fall back to no marker (legacy append path)
+// when even the short sha cannot be resolved.
+if (sessionBranch === "HEAD" || sessionBranch === "") {
+  try {
+    const shortSha = await $`git rev-parse --short HEAD`.quiet().nothrow();
+    const sha = shortSha.exitCode === 0 ? shortSha.stdout.toString().trim() : "";
+    sessionBranch = sha !== "" ? `detached-${sha}` : "";
+  } catch (err) {
+    console.error(`[dev-sync] Error: ${err}`);
+    sessionBranch = "";
+  }
 }
 const sessionMarkerLine = sessionBranch ? `<!-- dev-sync:session branch=${sessionBranch} -->` : "";
 
@@ -1213,8 +1652,10 @@ const sessionMarkerLine = sessionBranch ? `<!-- dev-sync:session branch=${sessio
 // commit subject, which misses whenever the derived subject differs between attempts —
 // the normal case, since step 6.9 re-derives from the final staged set). A different
 // branch's block is untouched. No marker (legacy blocks, other tools) → the legacy
-// exact-subject skip + plain append, unchanged.
+// exact-subject skip, now marker-scoped (T-20261207-017): only a hit proven to be this
+// branch's may suppress the append; anything else appends with a DIM line.
 let alreadyLogged = false;
+let adoptedRichBlock = false;
 let existingMemory = "";
 let hasMarkerForBranch = false;
 if (fs.existsSync(memoryFile)) {
@@ -1223,9 +1664,55 @@ if (fs.existsSync(memoryFile)) {
     hasMarkerForBranch = true;
   } else {
     // Legacy exact-subject skip (prevents duplicates when /sync is re-run on the
-    // same day with an identical derived subject).
-    const duplicatePattern = new RegExp(`^## Session Summary\\s*\\n${msg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "m");
-    alreadyLogged = duplicatePattern.test(existingMemory);
+    // same day with an identical derived subject). T-20261207-017 D3: the skip
+    // applies ONLY to a block whose marker proves it is this branch's — another
+    // branch's same-subject block must never stand in for our own (the PR #2463
+    // shape: the skip suppressed this branch's block while step 6.9 rewrote the
+    // foreign one). Unreachable in practice today (a same-branch marker implies
+    // hasMarkerForBranch above); kept as the intent guard.
+    const hits = findSessionSummaryHits(existingMemory, msg);
+    alreadyLogged = sessionBranch !== "" && hits.some((h) => h.branch === sessionBranch);
+    if (!alreadyLogged && hits.length > 0) {
+      const unmarked = hits.filter((h) => h.branch === null);
+      // U-20261208-001 (upstream co-security #240/#247/#248): the legacy
+      // exact-subject skip matched a hand-written ("rich") markerless block,
+      // suppressed this run's marked append, and the PR landed a session block
+      // without `<!-- dev-sync:session branch=... -->`. merge-gate then refused
+      // the pipeline's own artifact (marker_mismatch), forcing every sync on the
+      // project to bypass the gate. Adopt the block instead of skipping it: the
+      // marker is emitted above its heading exactly as on the append path, so
+      // the pipeline always satisfies its own contract. A block that already
+      // exists on the merge base is LANDED history — it is left byte-identical
+      // (claiming it would rewrite landed content, the shape the gate holds) and
+      // this run appends its own marked block.
+      let adopted: SessionSummaryHit | undefined;
+      if (sessionBranch !== "" && unmarked.length > 0) {
+        const landed = await landedMemoryContent(memoryFile);
+        const candidates = unmarked.filter((h) => !landed.includes(sessionBlockSlice(existingMemory, h.lineIndex)));
+        adopted = candidates[0];
+        if (adopted !== undefined) {
+          const lines = existingMemory.split("\n");
+          lines.splice(adopted.lineIndex, 0, sessionMarkerLine);
+          fs.writeFileSync(memoryFile, lines.join("\n"), "utf8");
+          existingMemory = fs.readFileSync(memoryFile, "utf-8");
+          alreadyLogged = true;
+          adoptedRichBlock = true;
+          console.log(
+            `${CYAN}ℹ️  session summary: adopted this session's markerless block for branch '${sessionBranch}' — marker line inserted above its '## Session Summary' heading (U-20261208-001: the pipeline's own block carries its marker on every path)${RESET}`,
+          );
+          if (candidates.length > 1) {
+            console.log(
+              `${YELLOW}⚠️  session summary: ${candidates.length - 1} further markerless same-subject block(s) left untouched — review the day log${RESET}`,
+            );
+          }
+        }
+      }
+      if (adopted === undefined) {
+        console.log(
+          `${DIM}   session summary: legacy same-subject skip NOT applied — the block carrying this subject belongs to ${describeSessionHitOwners(hits)} (this run is on branch '${sessionBranch || "<unresolved>"}'); appending this branch's own block instead${RESET}`,
+        );
+      }
+    }
   }
 }
 
@@ -1265,7 +1752,38 @@ if (hasMarkerForBranch) {
     );
   };
   const segments = existingMemory.match(new RegExp(segmentSource, "g")) ?? [];
-  const replaceTarget = segments.find((s) => !isOwedSegment(s));
+  // T-20261207-017 D4 — FUSED-ADJACENCY GUARD. The segment ends at the next
+  // '\n---\n' or EOF, so a day log where another branch's marker follows this
+  // branch's block with NO separator between them (the shape a merge that
+  // concatenates two EOF appends produces — observed live on PR #2470, where
+  // the replace below swallowed pr/20261207-t014-ticket-close's block) yields a
+  // segment carrying TWO markers. Such a segment is not provably this branch's:
+  // it is left verbatim (never replaced, never collapsed) and reported, and the
+  // run falls through to the append path. The structural defect itself is the
+  // gate's to report and `verify-memory.ts --fix-structure`'s to repair.
+  const isFusedSegment = (segment: string): boolean =>
+    (segment.match(/<!-- dev-sync:session branch=/g) ?? []).length > 1;
+  const fusedWarning = (count: number): string =>
+    `${YELLOW}   session summary: WARN — ${count} block segment(s) for branch '${sessionBranch}' fuse another branch's marker (no '---' separator between them); left verbatim rather than replace a segment that is not provably this branch's. Run: bun scripts/verify-memory.ts --fix-structure${RESET}`;
+  // U-20261209-001 — LANDED-HISTORY GUARD. A same-branch segment whose block is
+  // already on the MERGE BASE (origin/main) is history every PR diff shows as
+  // pre-existing: rewriting it in place deletes the record of an earlier landed
+  // sync AND turns the diff into a removal, which merge-gate holds for a human.
+  // Live: co-security 88c2b30 replaced the landed `branch=main` block for
+  // `docs(reports): commit the ARTEX sidecar configuration audit`; step 3.88
+  // Arm A flagged the loss and the operator had to restore it out of band.
+  // Spared verbatim; when every same-branch segment is landed the run appends
+  // its own block instead. A block committed only on THIS branch is this PR's
+  // own artifact and is still replaced (the diff stays additive).
+  const baseAtMergeBase = await mergeBaseMemoryContent(memoryFile);
+  const isLandedSegment = (segment: string): boolean => {
+    const parsed = parseBlocks(segment);
+    if (parsed.length !== 1) return false;
+    const seg = parsed[0]!;
+    return seg.text !== "" && baseAtMergeBase.includes(seg.text);
+  };
+  const replaceTarget = segments.find((s) => !isOwedSegment(s) && !isFusedSegment(s) && !isLandedSegment(s));
+
   if (replaceTarget !== undefined) {
     // Session-evidence section (`## Skills Used`, skill review loop): the section
     // belongs to the branch/day session, not to a single run — when replacing this
@@ -1294,19 +1812,25 @@ ${fileLines}
 ## Open Issues
 - None
 ${skillsUsedSection}`;
-    // Replace every marker-plus-block segment for this branch: OWED segments
-    // return verbatim (spared — the gate still owes them), the FIRST non-owed
-    // segment gets the fresh block, any further non-owed strays collapse — one
-    // fresh block per branch per day (the O-4 dedupe is untouched for its
-    // actual target, stale drafts). The segment runs from the marker through
-    // the next `\n---\n` separator boundary or EOF; the separator itself stays
-    // in the file, so the replacement carries no leading separator.
+    // Replace every marker-plus-block segment for this branch: OWED and LANDED
+    // segments return verbatim (spared — the gate still owes the first, the
+    // second is committed history), the FIRST replaceable (draft) segment gets
+    // the fresh block, any further such strays collapse — one fresh block per
+    // branch per day for the drafts the O-4 dedupe actually targets. The
+    // segment runs from the marker through the next `\n---\n` separator
+    // boundary or EOF; a normally-placed separator stays in the file, so the
+    // replacement carries no leading separator. U-20261209-001: when the
+    // segment has NO boundary before it (an orphan marker left by the pre-1.1.0
+    // `--fix-structure` split), the fresh block opens with its own separator —
+    // a replacement must never fuse with the block above it.
     const markerBlockRe = new RegExp(segmentSource, "g");
     let replaced = 0;
     let collapsed = 0;
     let spared = 0;
+    let sparedLanded = 0;
+    let fusedLeft = 0;
     let freshGiven = false;
-    const rewritten = existingMemory.replace(markerBlockRe, (match) => {
+    let rewritten = existingMemory.replace(markerBlockRe, (match, offset: number) => {
       if (isOwedSegment(match)) {
         spared++;
         console.log(
@@ -1314,30 +1838,53 @@ ${skillsUsedSection}`;
         );
         return match;
       }
+      if (isLandedSegment(match)) {
+        sparedLanded++;
+        console.log(
+          `${DIM}   session summary: spared LANDED block for branch '${sessionBranch}' (already on origin/main — the run appends its own block instead of rewriting landed history)${RESET}`,
+        );
+        return match;
+      }
+      if (isFusedSegment(match)) {
+        fusedLeft++;
+        console.log(fusedWarning(1));
+        return match;
+      }
       if (!freshGiven) {
         freshGiven = true;
         replaced++;
-        return blockTemplate;
+        return `${hasBlockBoundaryBefore(existingMemory, offset) ? "" : "\n---\n\n"}${blockTemplate}`;
       }
       collapsed++;
       return "";
     });
+    if (collapsed > 0) {
+      // A collapsed TAIL segment takes the block but leaves the `---` that
+      // preceded it; a file ending on a bare separator violates Arm B's
+      // blocks === separators + 1 invariant (malformed-result) and
+      // `--fix-structure` cannot clear it. Drop the now-orphaned boundary.
+      rewritten = rewritten.replace(/\n---\n[ \t]*\n*$/, "\n");
+    }
     fs.writeFileSync(memoryFile, rewritten, "utf8");
     console.log(
-      `${DIM}   session summary: replaced the dev-sync block for branch '${sessionBranch}' (replaced ${replaced} / collapsed ${collapsed} stray(s) / spared ${spared} union-owed)${RESET}`,
+      `${DIM}   session summary: replaced the dev-sync block for branch '${sessionBranch}' (replaced ${replaced} / collapsed ${collapsed} stray(s) / spared ${spared} union-owed / spared ${sparedLanded} landed / left ${fusedLeft} fused)${RESET}`,
     );
     sessionBlockReplaced = true;
   } else {
-    // Every same-branch segment is gate-owed: no replacement target — fall
-    // through to the append path below (fresh block appended; the append
-    // path's `## Skills Used` rule applies). Nothing is destroyed.
+    // Every same-branch segment is gate-owed, fused or landed: no replacement
+    // target — fall through to the append path below (fresh block appended; the
+    // append path's `## Skills Used` rule applies). Nothing is destroyed.
+    const fusedCount = segments.filter((s) => isFusedSegment(s)).length;
+    if (fusedCount > 0) console.log(fusedWarning(fusedCount));
     console.log(
-      `${DIM}   session summary: every same-branch block for '${sessionBranch}' is union-gate-owed — appending a fresh block (nothing replaced)${RESET}`,
+      `${DIM}   session summary: every same-branch block for '${sessionBranch}' is union-gate-owed, landed or fused — appending a fresh block (nothing replaced)${RESET}`,
     );
   }
 }
 if (sessionBlockReplaced) {
   // The replace path above wrote the rewritten day log — nothing further.
+} else if (adoptedRichBlock) {
+  // The rich-block adoption above already wrote the marker — nothing further.
 } else if (alreadyLogged) {
   console.log(`${YELLOW}⚙ Session summary already logged for today — skipping append (idempotent).${RESET}`);
 } else {
@@ -1522,15 +2069,6 @@ if (hasBun) {
   }
 }
 
-// 3.8 Archive old memory files
-const archiveMemoryTs = path.join("scripts", "archive-memory.ts");
-if (fs.existsSync(archiveMemoryTs)) {
-  const archiveRes = await $`bun ${archiveMemoryTs}`.nothrow();
-  if (archiveRes.exitCode !== 0) {
-    console.warn(`⚠️  Memory archival had issues (non-blocking, exit ${archiveRes.exitCode})`);
-  }
-}
-
 // 3.85 VERSION_MANIFEST pre-convergence (T-20260926-021)
 // audit.ts auto-activates the VERSION_MANIFEST reconciliation gate on EVERY
 // invocation — including Step 3.9's `--spec-check --lifecycle-only` call — and
@@ -1577,6 +2115,132 @@ if (!generatorRun.ok) {
   if (import.meta.main) process.exit(1);
 }
 
+// 3.865 Fresh-worktree ticket-store bootstrap (PRE-FLIGHT — v1.61.0,
+//     T-20261202-024, spec
+//     docs/designs/2026-12-04-dev-sync-config-delta-classification-design.md
+//     §3.2). Placed textually BEFORE 3.87 but explicitly OUTSIDE the
+//     read-only/lock-free 3.x gate band: the 2026-11-29 AUTO-MIRROR RULING
+//     (spec docs/designs/2026-11-29-ticket-store-root-resolution-design.md
+//     §3.3) rejected IMPLICIT in-band mirroring — an implicit mirror would
+//     mutate state and take pair locks inside a read-only band. This step is
+//     that ruling's explicit, bounded counterpart: it reports as its own
+//     step, and 3.87's detection and exit semantics below are untouched (the
+//     gate keeps its single definition of the silent-loss signal).
+//
+//     Trigger (ALL three, evaluated cheap-first): memory/ exists →
+//     `git worktree list --porcelain` classifies this cwd as a LINKED
+//     worktree with an existing main checkout (repo-integrity v1.2.0
+//     parseWorktreeList — the pure parser is unit-pinned; the spawn lives
+//     here) → driftCheck (the SAME detector 3.87 uses, cwd-relative paths)
+//     reports cited ids resolving NOWHERE under cwd (the fresh-worktree
+//     silent-loss signal; a genuinely lost ticket also matches here, but the
+//     absent-only mirror cannot mask it — 3.87 still FATALs it if the main
+//     checkout lacks the ticket too). Remediation is ONLY
+//     tryMirrorTicketStoreAbsentOnly(mainRoot, cwd) (helpers/ticket-store.ts
+//     v1.22.0): apply + absent-only (copies only what the target lacks,
+//     never overwrites) through the canonical source pair lock with a 1500ms
+//     try-lock — lock occupation SKIPS with today's guidance (never wedges,
+//     never waits); any non-lock failure fails THIS step, distinct from
+//     3.87's verdict.
+//
+//     Toggle: docs/governance/dev-sync.json `{"bootstrap_ticket_store":
+//     false}` disables the step (the documented owner escape for manual
+//     mirroring); absent file or key defaults ON; an unreadable file warns
+//     and stays ON (fail toward the default, never silently disabled). The
+//     helper module is loaded through the same guarded dynamic import
+//     ticket-drift uses (computed specifier: ticket-store.ts is L0-only and
+//     absent from delivered L1 trees — where the concern cannot arise anyway,
+//     because the store resolver is absent there too and driftCheck reports
+//     nothing to seed).
+//
+//     Transcript contract: silent on the main checkout and whenever the
+//     worktree probe cannot classify this cwd (the common path adds zero
+//     lines and at most one cheap git read); exactly one line per run in a
+//     linked worktree — disabled / no-seeding-needed / seeded / lock-skip /
+//     failed, each naming the step.
+if (fs.existsSync(path.join("memory"))) {
+  let wtInfo: WorktreeCheckoutInfo | null = null;
+  try {
+    const wtRes = await $`git worktree list --porcelain`.quiet().nothrow();
+    if (wtRes.exitCode === 0) {
+      wtInfo = parseWorktreeList(wtRes.stdout.toString(), fs.realpathSync(process.cwd()));
+    }
+  } catch {
+    wtInfo = null; // no classifiable worktree list → the main-checkout no-op
+  }
+  if (wtInfo !== null && wtInfo.kind !== "main" && wtInfo.kind !== "outside") {
+    const togglePath = path.join(expectedRoot, "docs", "governance", "dev-sync.json");
+    let bootstrapEnabled = true;
+    if (fs.existsSync(togglePath)) {
+      try {
+        const raw = JSON.parse(fs.readFileSync(togglePath, "utf-8")) as Record<string, unknown>;
+        if (raw.bootstrap_ticket_store === false) bootstrapEnabled = false;
+      } catch (err) {
+        console.warn(
+          `${YELLOW}⚠️  Step 3.865: unreadable workspace config docs/governance/dev-sync.json (${String(err)}) — bootstrap_ticket_store stays ON (default)${RESET}`,
+        );
+      }
+    }
+    if (!bootstrapEnabled) {
+      console.log(
+        `${CYAN}ℹ️  Step 3.865: fresh-worktree ticket-store bootstrap disabled by workspace config (bootstrap_ticket_store: false) — step 3.87 remains the authority${RESET}`,
+      );
+    } else if (wtInfo.kind === "linked" && wtInfo.mainRoot !== null && fs.existsSync(wtInfo.mainRoot)) {
+      const preDrift = await driftCheck({
+        memoryDir: path.join("memory"),
+        serviceDir: path.join("tickets"),
+        governanceDir: path.join("tickets", "governance"),
+      });
+      if (preDrift.unresolved.length === 0) {
+        console.log(
+          `${GREEN}✓ Step 3.865: linked worktree — every cited ticket id resolves under this checkout; no seeding needed${RESET}`,
+        );
+      } else {
+        type TryMirrorFn = (sourceRoot: string, targetRoot: string, opts?: { timeoutMs?: number }) => TryMirrorResult;
+        let mirror: TryMirrorFn | null = null;
+        try {
+          const storeSpecifier = "./helpers/ticket-store.ts";
+          const mod = (await import(storeSpecifier)) as { tryMirrorTicketStoreAbsentOnly?: TryMirrorFn };
+          mirror = mod.tryMirrorTicketStoreAbsentOnly ?? null;
+        } catch {
+          mirror = null; // L1 tree without the L0-only store module — guidance below
+        }
+        if (mirror === null) {
+          console.warn(
+            `${YELLOW}⚠️  Step 3.865: ticket-store helper unavailable in this tree — cannot bootstrap; cited ids stay unresolved for step 3.87. Remedy: bun scripts/ticket.ts mirror-store --from ${wtInfo.mainRoot}${RESET}`,
+          );
+        } else {
+          const mirrored = mirror(wtInfo.mainRoot, expectedRoot);
+          if (mirrored.ok) {
+            console.log(
+              `${GREEN}✅ Step 3.865: fresh-worktree ticket-store bootstrap — seeded absent-only from ${wtInfo.mainRoot} (${mirrored.plan.copyCount} file(s) copied, ${mirrored.plan.skipCount} already present; never overwrites)${RESET}`,
+            );
+          } else if (mirrored.lockOccupied) {
+            console.warn(
+              `${YELLOW}⚠️  Step 3.865: the source store's pair lock is held elsewhere — seeding SKIPPED (never wedges). When the other holder finishes, run: bun scripts/ticket.ts mirror-store --from ${wtInfo.mainRoot}${RESET}`,
+            );
+          } else {
+            console.error(
+              `${RED}❌ Step 3.865: FATAL — the fresh-worktree ticket-store bootstrap mirror failed: ${mirrored.reason}${RESET}`,
+            );
+            console.error(
+              `${YELLOW}   This is the bootstrap step's own failure — distinct from step 3.87's verdict below.${RESET}`,
+            );
+            console.error(
+              `${YELLOW}   Manual path: bun scripts/ticket.ts mirror-store --from ${wtInfo.mainRoot}${RESET}`,
+            );
+            if (import.meta.main) process.exit(1);
+          }
+        }
+      }
+    }
+    // kind "bare-main" (linked worktree whose main entry is bare, or cwd IS a
+    // bare main entry): the design's "existing main checkout" precondition
+    // fails — no bootstrap source exists, so the step stays silent here and
+    // 3.87's own guidance (below) remains the authority.
+  }
+}
+
 // 3.87 Ticket-store memory-drift check (BLOCKING — v1.39.0, T-20261104-004
 //     item 3, spec docs/designs/2026-11-04-project-loss-hardening-design.md
 //     §5.3b decision (i)). Every ticket id CITED in memory/*.md
@@ -1609,6 +2273,21 @@ if (!generatorRun.ok) {
 //     foreign-occupied source store; spec §3.3). Root-anchored store
 //     resolution was rejected: root discovery inside a worktree resolves to
 //     that worktree's own empty tickets/.
+//     v1.63.0 (2026-12-07, T-20261207-001 — spec
+//     docs/designs/2026-12-07-citation-resolution-design.md): the resolution
+//     set gains COMMIT HISTORY (helpers/ticket-drift.ts v1.3.0). A cited id
+//     that misses both live stores and both archives is no longer immediately
+//     fatal: if a commit reachable from HEAD added tickets/**/<id>.yaml, the
+//     id is reported as a `historical` finding (adding commit + path) and the
+//     sync proceeds. This closes the 3.87/3.88 deadlock — a renamed ticket
+//     (T-20261206-004/-005 -> -006/-007) left a 3.88-required block's first
+//     line citing an id that resolved nowhere, so leaving it FATALed 3.87 and
+//     editing it re-armed 3.88's heading+firstLine matcher. Exit semantics are
+//     UNCHANGED: dev-sync exits 1 only on "fatal" (an id that never existed in
+//     any HEAD-reachable commit); "historical" is non-fatal and LOUD (one line
+//     per id naming the commit and path). The history walk is lazy (only after
+//     a live miss), memoized per process, pathspec-bounded and commit-capped,
+//     and writes nothing — the read-only/lock-free band contract holds.
 if (fs.existsSync(path.join("memory"))) {
   const drift = await driftCheck({
     memoryDir: path.join("memory"),
@@ -1666,9 +2345,24 @@ if (fs.existsSync(path.join("memory"))) {
     for (const r of blocking) {
       console.error(`   ${r.file} @ merge ${r.commit.slice(0, 12)}:`);
       for (const f of r.findings) console.error(`     [${f.kind}] ${f.detail}`);
-      console.error(
-        `   Fix: compare git show ${r.commit}:${r.file} against git show ${r.commit}^1:${r.file} and git show ${r.commit}^2:${r.file}; restore the named block(s) INTO ${r.file} in the working tree as separate '---'-delimited block(s), verbatim, then re-run /sync — the repair is committed forward (the session-block replace spares union-owed blocks). For a named block that cites ticket-file repair, prefer the locked path — the workspace-root ticket CLI's restore-file subcommand (ticket.ts restore-file <sourcePath> [storeDir]; byte-identical restore under the ticket pair lock; spec 2026-11-29-ticket-lock-semaphore-v2 §3-C; workspace root only). Running in a fresh git worktree? The live ticket store's gitignored/untracked halves exist only in the checkout they were created in — first bring the store into THIS tree with bun scripts/ticket.ts mirror-store --from <main-checkout-root> (byte-identical, source pair-locked; spec 2026-11-29-ticket-store-root-resolution-design), so the restored blocks' citations resolve at step 3.87.`,
-      );
+      // v1.61.0 (T-20261202-018, memory-union design §3.3): the fused-heading
+      // finding in a merge group means the merge commit's own content carries
+      // a fused block (verifyUnion embeds the strict well-formedness check on
+      // the merged blob) — a named debt block is then almost certainly that
+      // blob's liberated second half, which the strict matcher cannot see.
+      // Remedy: split the blob (one separator), NEVER append a duplicate.
+      const fusedAtMerge = r.findings.some((f) => f.kind === "fused-heading");
+      if (fusedAtMerge) {
+        console.error(
+          `   Fix (fused block): the merge commit's ${r.file} carries a fused block — two '## Session Summary' headings inside one '---'-delimited segment — and the named debt is almost certainly its second half (the liberated parse sees it; the strict parse cannot). Insert the missing '---' separator immediately before the SECOND '## Session Summary' heading (verify placement via git show ${r.commit}:${r.file}), or run bun scripts/verify-memory.ts --fix-structure to split every fused block mechanically (inserts only separator lines, prints the byte diff). Do NOT append a duplicate of the named block — an appended copy satisfies nothing while the fused blob remains, and this gate re-FATALs on the same defect. Then re-run /sync (a separator-split head reports repaired-at-head).`,
+        );
+      }
+      const hasDropped = r.findings.some((f) => f.kind === "dropped-block");
+      if (hasDropped) {
+        console.error(
+          `   Fix: compare git show ${r.commit}:${r.file} against git show ${r.commit}^1:${r.file} and git show ${r.commit}^2:${r.file}; restore the named block(s) INTO ${r.file} in the working tree as separate '---'-delimited block(s), verbatim, then re-run /sync — the repair is committed forward (the session-block replace spares union-owed blocks). For a named block that cites ticket-file repair, prefer the locked path — the workspace-root ticket CLI's restore-file subcommand (ticket.ts restore-file <sourcePath> [storeDir]; byte-identical restore under the ticket pair lock; spec 2026-11-29-ticket-lock-semaphore-v2 §3-C; workspace root only). Running in a fresh git worktree? The live ticket store's gitignored/untracked halves exist only in the checkout they were created in — first bring the store into THIS tree with bun scripts/ticket.ts mirror-store --from <main-checkout-root> (byte-identical, source pair-locked; spec 2026-11-29-ticket-store-root-resolution-design), so the restored blocks' citations resolve at step 3.87.`,
+        );
+      }
     }
     if (import.meta.main) process.exit(1);
   }
@@ -1689,21 +2383,53 @@ if (fs.existsSync(path.join("memory"))) {
     }
   }
   const wf = wellFormedScan({ memoryDir: path.join("memory") });
-  if (wf.length > 0) {
-    console.error(
-      `${RED}✗ Step 3.88: memory structural integrity — ${wf.length} malformed memory log(s) at HEAD${RESET}`,
+  // v1.61.0 (T-20261202-018, memory-union design §3.4.2): split Arm B's
+  // findings by the owner-acknowledge baseline. A file whose ONLY findings
+  // are fused-heading AND whose fused signatures are ALL covered by
+  // memory/.structure-baseline.json downgrades FATAL to a LOUD WARN — the
+  // escape hatch for pre-existing fused history the owner declines to
+  // repair. Any content change to an acknowledged fused block changes its
+  // hash and re-arms the FATAL (unacknowledgedFusedSignatures fails toward
+  // FATAL: an unreadable file or baseline keeps the file in the fatal set).
+  const wfFatal: typeof wf = [];
+  const wfBaselined: typeof wf = [];
+  for (const r of wf) {
+    const nonFused = r.findings.filter((f) => f.kind !== "fused-heading");
+    let unacked: string[] | null = null;
+    try {
+      const rel = r.file.replace(/^memory\//, "");
+      const content = fs.readFileSync(path.join("memory", rel), "utf-8");
+      unacked = unacknowledgedFusedSignatures(path.join("memory"), r.file, content);
+    } catch {
+      unacked = null; // unreadable worktree file → the fatal remainder
+    }
+    if (nonFused.length === 0 && unacked !== null && unacked.length === 0) wfBaselined.push(r);
+    else wfFatal.push(r);
+  }
+  if (wfBaselined.length > 0) {
+    console.log(
+      `${YELLOW}⚠️  Step 3.88: memory structural integrity — ${wfBaselined.length} file(s) with fused-heading finding(s) covered by the owner-acknowledge baseline (WARN — downgraded from FATAL by memory/.structure-baseline.json; any content change to an acknowledged fused block re-arms the FATAL; bun scripts/verify-memory.ts --fix-structure clears the entry for free):${RESET}`,
     );
-    for (const r of wf) {
+    for (const r of wfBaselined) {
+      console.log(`   ${r.file}:`);
+      for (const f of r.findings) console.log(`     [${f.kind}] ${f.detail}`);
+    }
+  }
+  if (wfFatal.length > 0) {
+    console.error(
+      `${RED}✗ Step 3.88: memory structural integrity — ${wfFatal.length} malformed memory log(s) at HEAD${RESET}`,
+    );
+    for (const r of wfFatal) {
       console.error(`   ${r.file}:`);
       for (const f of r.findings) console.error(`     [${f.kind}] ${f.detail}`);
     }
     console.error(
-      `  Fix: repair the named file(s) structurally (restore the missing '---' separator(s) / '## Session Summary' block heading), then re-run /sync.`,
+      `  Fix: run bun scripts/verify-memory.ts --fix-structure — the mechanical repair splits every fused block at its embedded '## Session Summary' boundaries (inserts ONLY '---' separator lines, prints the byte diff, exits nonzero when it repaired anything). For a fused block the owner declines to repair, record the explicit owner-acknowledge baseline instead: bun scripts/verify-memory.ts --acknowledge-structure <file> — the matching finding then prints as the baselined WARN above instead of failing, and any content change re-arms this FATAL. Non-fused structural defects (a missing '## ' block heading / separator-count invariant) still need a manual verbatim repair. Then re-run /sync.`,
     );
     if (import.meta.main) process.exit(1);
   }
   console.log(
-    `${GREEN}✓ Step 3.88: memory union-verify passed (Arm A: ${merges.length} finding group(s), ${blocking.length} blocking / ${historical.length} historical / ${repaired.length} repaired-at-head; Arm B: worktree clean)${RESET}`,
+    `${GREEN}✓ Step 3.88: memory union-verify passed (Arm A: ${merges.length} finding group(s), ${blocking.length} blocking / ${historical.length} historical / ${repaired.length} repaired-at-head; Arm B: worktree clean${wfBaselined.length > 0 ? ` — ${wfBaselined.length} file(s) baselined-WARN` : ""})${RESET}`,
   );
 }
 
@@ -1735,6 +2461,138 @@ if (fs.existsSync(preGenGraphTs)) {
   }
 }
 
+// 3.89b Ticket identity reconcile (2026-12-06, spec
+//      docs/designs/2026-12-06-ticket-identity-reconcile-design.md §3.7)
+//      Read-only and lock-free (`--check`): the 3.x band's contract is that gates
+//      never write the store, so this may report a snapshot a concurrent create has
+//      already changed — the next sync re-runs it. Guarded on scripts/ticket.ts
+//      existing: the ticket machinery is L0-only (AGENTS.md §3.7.5) and dev-sync is
+//      delivered to L1/L2, so a project copy skips cleanly. The child's exit code
+//      follows TICKET_RECONCILE_MODE (report default = always 0; enforce = 1 on a
+//      blocking class; anything else fails loudly), and a nonzero exit fails this
+//      step so a mode typo is loud rather than a silent skip.
+if (fs.existsSync(path.join("scripts", "ticket.ts"))) {
+  const reconcileMode = (process.env.TICKET_RECONCILE_MODE ?? "").trim() || "report";
+  const reconcileRes = await $`bun scripts/ticket.ts reconcile --check`.quiet().nothrow();
+  process.stdout.write(reconcileRes.stdout);
+  process.stderr.write(reconcileRes.stderr);
+  if (reconcileRes.exitCode !== 0) {
+    console.error(
+      `✗ Step 3.89b: ticket identity reconcile failed (TICKET_RECONCILE_MODE=${reconcileMode}) — a blocking ` +
+        `finding (duplicate / id-collision / unparseable / unmerged) needs resolution, or the mode value is not ` +
+        `report|enforce. Run 'bun scripts/ticket.ts reconcile' for the plan, apply it with --apply, then re-run /sync.`,
+    );
+    if (import.meta.main) process.exit(1);
+  } else {
+    console.log(`✓ Step 3.89b: ticket identity reconcile clean (mode=${reconcileMode})`);
+  }
+}
+
+// 3.89c Skill-surface pre-convergence (T-20261214-002, spec
+//      docs/designs/2026-12-14-skill-surface-preconvergence-design.md)
+//
+//      The gates that read skill surfaces run BEFORE the steps that converged
+//      them: 3.9 (audit --spec-check --lifecycle-only) reads the SKILLS.md
+//      registry, and CI's validate-templates reads the L1→L2 shadows (CV-02)
+//      and the common-contract versions (C-CM-03/03b). Registry convergence was
+//      step 4.63 and L1→L2 healing had no step at all, so every skill version
+//      bump stopped /sync on a same-class failure that no step could reach and
+//      the operator converged the state by hand between runs.
+//
+//      Two convergence passes run here, in order, both non-fatal (the 3.85/3.89
+//      contract: a convergence failure is a WARN and the residual drift is still
+//      caught downstream — 4.63 keeps the fatal-in-L0 posture for registries):
+//        (a) L1→L2 shadow heal  `sync-skills-to-l2.ts --apply` (unscoped = every
+//            co-* variant). Gated on this run's touched-path set containing
+//            skills/** or templates/*/skills/** — a full apply is only worth its
+//            cost when a skill surface moved. Non-fatal; skipped when the script
+//            is absent (delivered projects — the file is L0-only).
+//        (b) registry + common-contract convergence
+//            `sync-skill-registries.ts` (apply). This is the pass that heals the
+//            SKILLS.md version/reviewed drift 3.9 reads and the
+//            docs/templates/common-contract.json versions C-CM-03/03b read.
+//      Step 4.63 stays the FINAL pass (it re-runs after 4.62's cascade
+//      re-publish, i.e. after templates/common carries this run's skills), and
+//      4.62b re-runs the shadow heal for the same reason — a pre-3.9 heal can
+//      only see the common copy as it stood BEFORE 4.5/4.62 rewrote it.
+
+/** True when this run's change set (staged + unstaged + untracked) touches skills/. */
+async function skillSurfaceTouched(): Promise<boolean> {
+  const SKILL_SURFACE_RE = /^(?:skills\/|templates\/[^/]+\/skills\/)/;
+  const probe = await $`git status --porcelain=v1 -z -uall`.quiet().nothrow();
+  // Fail open: the heal is idempotent and non-fatal, so an unreadable change set
+  // must not silently skip convergence (that would re-create the manual dance).
+  if (probe.exitCode !== 0) return true;
+  for (const entry of probe.stdout.toString().split("\0")) {
+    if (entry.length < 4) continue;
+    if (SKILL_SURFACE_RE.test(entry.slice(3))) return true;
+  }
+  return false;
+}
+
+/**
+ * Heals L1→L2 skill shadows (common → variant copies) with the shared safety
+ * model of sync-skills-to-l2.ts: L2-STALE rows are healed, declared forks are
+ * skipped, an undeclared L2-AHEAD and a same-version content change are refused.
+ * Non-fatal: any failure is a WARN naming the step, never a sync failure.
+ */
+async function convergeL2SkillShadows(stepLabel: string): Promise<void> {
+  if (!fs.existsSync("templates") || !fs.existsSync(path.join("scripts", "sync-skills-to-l2.ts"))) return;
+  if (!(await skillSurfaceTouched())) {
+    console.log(`📋 Step ${stepLabel}: no skill surface in this change set — L1→L2 shadow heal skipped`);
+    return;
+  }
+  const res = await $`bun scripts/sync-skills-to-l2.ts --apply`.nothrow();
+  // The script's stdout carries the per-row report + the summary; its refusals go to
+  // stderr. A declared fork is the retained-fork steady state (the allowlist is the
+  // declaration), so it must not WARN on every skills-touching sync; an undeclared
+  // L2-AHEAD or a same-version content change IS a human decision and does warn.
+  const out = res.stdout.toString();
+  const summary = out.match(/Healed\/synced (\d+) file\(s\), refused (\d+)/);
+  const declaredForkRefusals = (res.stderr.toString().match(/REFUSED .*: declared fork/g) ?? []).length;
+  const refusedTotal = summary ? Number(summary[2]) : declaredForkRefusals;
+  const needsHuman = refusedTotal > declaredForkRefusals;
+  if (needsHuman) {
+    console.warn(
+      `${YELLOW}⚠️  Step ${stepLabel}: ${refusedTotal - declaredForkRefusals} L1→L2 row(s) need a human ruling (undeclared L2-AHEAD or a same-version content change) — nothing was written for them; see 'bun scripts/sync-skills-to-l2.ts --check-drift'${RESET}`,
+    );
+  }
+  if (res.exitCode !== 0 && !needsHuman && declaredForkRefusals === 0) {
+    console.warn(`${YELLOW}⚠️  Step ${stepLabel}: L1→L2 shadow heal exited ${res.exitCode} — continuing sync${RESET}`);
+    return;
+  }
+  if (summary && summary[1] === "0") {
+    console.log(
+      `✓ Step ${stepLabel}: L1→L2 shadows already converged (0 healed${declaredForkRefusals > 0 ? `, ${declaredForkRefusals} declared fork row(s) refused as expected` : ""})`,
+    );
+  } else if (summary) {
+    console.log(
+      `✓ Step ${stepLabel}: healed ${summary[1]} L1→L2 shadow file(s)${declaredForkRefusals > 0 ? ` (${declaredForkRefusals} declared fork row(s) refused as expected)` : ""}`,
+    );
+  } else {
+    console.log(`✓ Step ${stepLabel}: L1→L2 shadow heal completed`);
+  }
+}
+
+await convergeL2SkillShadows("3.89c");
+
+if (fs.existsSync(path.join("scripts", "sync-skill-registries.ts"))) {
+  const preRegistryRes = await $`bun scripts/sync-skill-registries.ts`.quiet().nothrow();
+  if (preRegistryRes.exitCode !== 0) {
+    console.warn(
+      `${YELLOW}⚠️  Step 3.89c: skill registry pre-convergence failed (exit ${preRegistryRes.exitCode}) — Step 3.9 will re-check and Step 4.63 will retry${RESET}`,
+    );
+  } else {
+    const regOut = preRegistryRes.stdout.toString();
+    const changed = regOut.match(/(\d+) changed/);
+    console.log(
+      `✓ Step 3.89c: skill registries + common-contract versions pre-converged (${
+        changed ? `${changed[1]} surface(s) rewritten` : "already converged"
+      })`,
+    );
+  }
+}
+
 // 3.9 Spec registry check (BLOCKING since ADR-0055 Stage 2 — the relevance check
 // Fails when a code diff has no spec activity; stale/missing-spec stay WARN).
 // Output is captured (.quiet()) and echoed verbatim so it stays visible; the
@@ -1761,7 +2619,7 @@ if (fs.existsSync(specRegPath)) {
     const manifestPath = path.join(".claude", "last-upgrade-delivery.json");
     if (fs.existsSync(manifestPath)) {
       try {
-        const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
+        const manifest = parseDeliveryManifest(fs.readFileSync(manifestPath, "utf-8"));
         const st = await $`git status --porcelain -uall`.quiet().nothrow();
         const changedFiles = String(st.stdout ?? "")
           .split("\n")
@@ -1986,16 +2844,39 @@ if (fs.existsSync("docs/decisions") && fs.existsSync("scripts/validate-decisions
 // 3.96c Session-evidence skill review (non-fatal — SkillHone-inspired loop;
 //      design doc: docs/designs/2026-09-06-skill-session-review-design.md).
 //      Accumulates Observed Symptom + Evidence records from the day's
-//      `## Skills Used` section into memory/skill-review/ and runs structural
+//      `## Skills Used` section into memory/skill-review/ (v1.66.4: only under
+//      SKILL_REVIEW_AGGREGATE=1 on the default branch) and runs structural
 //      checks on session-modified skills. Diagnosis/candidate stay empty for
 //      human triage — evaluation is automatic, revision is human-approved.
 //      Also emits the full skill-dependency-analysis health report as a
 //      non-fatal warning pass (previously manual/quarterly only).
 if (fs.existsSync("scripts/skill-session-review.ts")) {
   console.log("📋 Step 3.96c: Session-evidence skill review...");
-  const reviewRes = await $`bun scripts/skill-session-review.ts`.nothrow();
+  // v1.66.4 (spec docs/designs/2026-12-14-skill-review-single-writer-design.md):
+  // report-only by default; the script writes ONLY under --aggregate, and only
+  // on the default branch. The runner's close-out sync sets
+  // SKILL_REVIEW_AGGREGATE=1 so this step is the single writer for the previous
+  // day's memory/skill-review/<date>.md. argv array form — never a shell string.
+  const reviewArgs = ["scripts/skill-session-review.ts"];
+  if (process.env.SKILL_REVIEW_AGGREGATE === "1") {
+    reviewArgs.push("--aggregate");
+    const reviewDate = process.env.SKILL_SESSION_REVIEW_DATE;
+    if (reviewDate) reviewArgs.push("--date", reviewDate);
+  }
+  const reviewRes = await $`bun ${reviewArgs}`.nothrow();
   if (reviewRes.exitCode !== 0) {
-    console.warn(`⚠️  Step 3.96c: skill-session-review.ts failed (non-blocking, exit ${reviewRes.exitCode})`);
+    // Non-fatal: a refused aggregate degrades to "no aggregate written tonight".
+    // Carry the script's actionable line (guard reason / date refusal) so the
+    // miss is visible in the run log.
+    const reviewDetail = reviewRes.stderr
+      .toString()
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .pop();
+    console.warn(
+      `⚠️  Step 3.96c: skill-session-review.ts exited ${reviewRes.exitCode} (non-blocking)${reviewDetail ? ` — ${reviewDetail}` : ""}`,
+    );
   }
   // Full health report pass — the analyzer is L0-only, so this sub-step only
   // runs where the script exists (workspace root / L0 dev machines).
@@ -2215,8 +3096,20 @@ if (isWorkspaceRoot && isL0Context) {
 
 // 4.6 Skill sync to platform directories — must run BEFORE audit gate so
 //     that templates/common/ platform skills are current.
+//     T-20261214-002: at a workspace root the VARIANT template mirrors are
+//     refreshed in the same pass (`--all-variants` = root + every templates/co-*
+//     + templates/common). Without it the root platform dirs advanced while the
+//     variant mirrors kept their previous content, so a skill version bump
+//     tripped validate-templates VA-07 (variant-mirror version sync) on a
+//     surface /sync never wrote. The first such run can add many mirrored files
+//     (the co-security 100-file class) — that is the debt being paid, and the
+//     count is reported below. A delivered project has no templates/ tree and
+//     keeps the single-root invocation unchanged.
 console.log("📋 Step 4.6: Syncing skills to platform directories...");
-const syncSkillsResult = await $`bun scripts/sync-skills.ts`.nothrow();
+const syncSkillsAllVariants = isWorkspaceRoot && fs.existsSync(path.join("templates"));
+const syncSkillsResult = syncSkillsAllVariants
+  ? await $`bun scripts/sync-skills.ts --all-variants`.nothrow()
+  : await $`bun scripts/sync-skills.ts`.nothrow();
 if (syncSkillsResult.exitCode !== 0) {
   const syncSkillsErr = syncSkillsResult.stderr ? String(syncSkillsResult.stderr).trim() : "";
   // A non-zero exit here can leave platform skill trees partially synced —
@@ -2232,6 +3125,13 @@ if (syncSkillsResult.exitCode !== 0) {
     console.warn(`${YELLOW}⚠️  Skill sync failed (exit ${syncSkillsResult.exitCode}) — continuing sync${RESET}`);
     if (syncSkillsErr) console.warn(syncSkillsErr);
   }
+} else {
+  const syncedCount = (syncSkillsResult.stdout.toString().match(/-> Synced /g) ?? []).length;
+  console.log(
+    `${GREEN}✓ Step 4.6: platform mirrors converged — ${syncedCount} mirror write(s)${
+      syncSkillsAllVariants ? " across the root and every variant template" : ""
+    }${RESET}`,
+  );
 }
 
 // 4.61 Agent-mirror parity gate — blocking from day one (design
@@ -2306,6 +3206,15 @@ if (isWorkspaceRoot) {
     }
   }
 }
+
+// 4.62b L1→L2 shadow re-heal — the final pass for the item 3.89c heal.
+//     Step 4.5/4.62 just rewrote templates/common from this run's root skills/,
+//     so a variant copy that was in-sync with the PREVIOUS common bytes is now
+//     L2-STALE. Healing before 4.63 makes "a bump converges in one /sync run"
+//     true: without this pass the variant shadow only heals on the NEXT run,
+//     which is exactly the manual-between-runs dance T-20261214-002 removed.
+//     Same safety model and same non-fatal posture as 3.89c.
+await convergeL2SkillShadows("4.62b");
 
 // 4.63 Skill registry sync — converge every skill registry table with the
 //     SKILL.md frontmatter it documents: root workspace rows, the root
@@ -2606,35 +3515,89 @@ if (configSnapshotAtStart) {
     const configDelta = diffRepoConfig(configSnapshotAtStart.entries, configSnapshotAfter.entries);
     const worktreeDelta = diffRepoConfig(configSnapshotAtStart.worktreeEntries, configSnapshotAfter.worktreeEntries);
     const bareChanged = configSnapshotAtStart.coreBare !== configSnapshotAfter.coreBare;
+    // v1.61.0 (T-20261202-024, design docs/designs/2026-12-04-dev-sync-config-delta-classification-design.md
+    // §3.1): classify the LOCAL scope delta. benign-concurrent = every
+    // added/removed/changed row is exactly `branch.<subsection>.merge|remote`
+    // with a subsection that is NOT this run's own branch (captured into the
+    // start snapshot by snapshotRepoConfig v1.2.0 via `git branch
+    // --show-current`) — git's own switch/checkout bookkeeping for other
+    // branches, written into the shared local config by concurrent
+    // worktrees/agents. That tier downgrades the FATAL to a LOUD WARN block
+    // listing every row verbatim (the PR #2345 objection is answered by
+    // visibility: rows are shown, never hidden) and does NOT fail. Everything
+    // else classifies fatal fail-closed and keeps the EXACT FATAL path,
+    // wording and exit below, verbatim. The wt: per-worktree scope and an
+    // effective core.bare flip stay ANY-delta-FATAL unconditionally
+    // (worktree-scoped rows are never benign — that scope is how the
+    // historical corruption surfaced). An unknown own branch (detached HEAD /
+    // legacy snapshot) refuses to bless ANY branch.* row. There is still NO
+    // environment skip path for either tier.
+    const localClassification = classifyRepoConfigDelta(configDelta, configSnapshotAtStart.ownBranch);
+    const benignConcurrent =
+      localClassification === "benign-concurrent" && isEmptyRepoConfigDelta(worktreeDelta) && !bareChanged;
     if (!isEmptyRepoConfigDelta(configDelta) || !isEmptyRepoConfigDelta(worktreeDelta) || bareChanged) {
-      console.error(`${RED}❌ Step 4.88: FATAL — a spawned child mutated the REPOSITORY git config.${RESET}`);
-      console.error(
-        `${YELLOW}   Report the delta below to the failing step's owner; the change is repo-wide because${RESET}`,
-      );
-      console.error(
-        `${YELLOW}   worktrees share the main .git/config (2026-11-09 repository-config corruption incident).${RESET}`,
-      );
-      for (const line of configDelta.added) console.error(`${RED}   + ${line}${RESET}`);
-      for (const line of configDelta.removed) console.error(`${RED}   - ${line}${RESET}`);
-      for (const line of configDelta.changed) console.error(`${RED}   ~ ${line}${RESET}`);
-      // Per-worktree scope rows (v1.46.0): the `wt: ` prefix names the scope that moved.
-      for (const line of formatRepoConfigDeltaRows(worktreeDelta, "wt: ")) {
-        console.error(`${RED}   ${line}${RESET}`);
-      }
-      if (bareChanged) {
+      if (benignConcurrent) {
+        // ── Arm 1 benign-concurrent tier: LOUD WARN, run proceeds (v1.61.0) ──
+        const benignRowCount = configDelta.added.length + configDelta.removed.length + configDelta.changed.length;
         console.error(
-          `${RED}   ~ core.bare (effective): ${configSnapshotAtStart.coreBare ?? "(unset)"} → ${configSnapshotAfter.coreBare ?? "(unset)"}${RESET}`,
+          `${YELLOW}⚠️  Step 4.88: [CONFIG-DELTA][BENIGN-CONCURRENT] — ${benignRowCount} local git config row(s) changed during the test steps; classified benign — proceeding (WARN, not FATAL).${RESET}`,
         );
-      }
-      if (configSnapshotAfter.coreBare === "true") {
-        console.error(`${YELLOW}   Repair: git config --local core.bare false${RESET}`);
-      }
-      console.error(
-        `${YELLOW}   Fix the spawning test to run under scripts/lib/git-env.ts (gitCleanEnvForShell for Bun Shell,${RESET}`,
-      );
-      console.error(`${YELLOW}   gitCleanEnv for spawnSync), then re-run /sync. Spec: design §11.${RESET}`);
-      if (import.meta.main) {
-        process.exit(1);
+        console.error(
+          `${YELLOW}   Every row below is branch.<other-branch>.merge or branch.<other-branch>.remote — git's own${RESET}`,
+        );
+        console.error(
+          `${YELLOW}   upstream-tracking bookkeeping for a branch OTHER than this run's (${configSnapshotAtStart.ownBranch ?? "(unknown)"}),${RESET}`,
+        );
+        console.error(
+          `${YELLOW}   recorded when a concurrent worktree or agent switched branches (worktrees share the main${RESET}`,
+        );
+        console.error(
+          `${YELLOW}   .git/config). Rows are listed verbatim for audit — nothing is hidden: any row outside${RESET}`,
+        );
+        console.error(
+          `${YELLOW}   the two trusted keys in a foreign section, any mutation of THIS run's branch section, and${RESET}`,
+        );
+        console.error(
+          `${YELLOW}   any core/user/remote/url/credential/gpg/alias/extensions/include row still classifies${RESET}`,
+        );
+        console.error(`${YELLOW}   fatal and blocks the sync (no environment skip path exists).${RESET}`);
+        for (const line of configDelta.added) console.error(`${YELLOW}   + ${line}${RESET}`);
+        for (const line of configDelta.removed) console.error(`${YELLOW}   - ${line}${RESET}`);
+        for (const line of configDelta.changed) console.error(`${YELLOW}   ~ ${line}${RESET}`);
+        console.error(`${YELLOW}   Audit the full local config anytime with: git config --local --list${RESET}`);
+      } else {
+        console.error(`${RED}❌ Step 4.88: FATAL — the REPOSITORY git config changed during the test steps.${RESET}`);
+        console.error(
+          `${YELLOW}   The snapshots cannot identify the writer; a spawned child or another worktree may be responsible.${RESET}`,
+        );
+        console.error(
+          `${YELLOW}   Investigate the delta below before retrying; the change is repo-wide because${RESET}`,
+        );
+        console.error(
+          `${YELLOW}   worktrees share the main .git/config (2026-11-09 repository-config corruption incident).${RESET}`,
+        );
+        for (const line of configDelta.added) console.error(`${RED}   + ${line}${RESET}`);
+        for (const line of configDelta.removed) console.error(`${RED}   - ${line}${RESET}`);
+        for (const line of configDelta.changed) console.error(`${RED}   ~ ${line}${RESET}`);
+        // Per-worktree scope rows (v1.46.0): the `wt: ` prefix names the scope that moved.
+        for (const line of formatRepoConfigDeltaRows(worktreeDelta, "wt: ")) {
+          console.error(`${RED}   ${line}${RESET}`);
+        }
+        if (bareChanged) {
+          console.error(
+            `${RED}   ~ core.bare (effective): ${configSnapshotAtStart.coreBare ?? "(unset)"} → ${configSnapshotAfter.coreBare ?? "(unset)"}${RESET}`,
+          );
+        }
+        if (configSnapshotAfter.coreBare === "true") {
+          console.error(`${YELLOW}   Repair: git config --local core.bare false${RESET}`);
+        }
+        console.error(
+          `${YELLOW}   If a spawned test caused the change, use scripts/lib/git-env.ts (gitCleanEnvForShell for Bun Shell,${RESET}`,
+        );
+        console.error(`${YELLOW}   gitCleanEnv for spawnSync), then re-run /sync. Spec: design §11.${RESET}`);
+        if (import.meta.main) {
+          process.exit(1);
+        }
       }
     } else {
       console.log(`${GREEN}✓ Step 4.88: repository config unchanged across the test steps${RESET}`);
@@ -2787,26 +3750,23 @@ if (currentBranch === "main" || currentBranch === "master") {
 // and lets the standard gate battery + `git commit -m` produce the two-parent
 // merge commit (git attaches MERGE_HEAD as the second parent automatically).
 // Without the flag the gate stays fail-closed exactly as before.
-if (fs.existsSync(".git/MERGE_HEAD")) {
-  if (!concludeMerge) {
-    console.error(`${RED}❌ A merge is already in progress (unresolved MERGE_HEAD).${RESET}`);
-    console.error(
-      `${YELLOW}   Resolve the conflicts, then re-run /sync --conclude-merge to finish it through the gates — or abort with 'git merge --abort' first.${RESET}`,
-    );
-    if (import.meta.main) {
-      process.exit(1);
-    }
-  }
-  const unresolvedRes = await $`git diff --name-only --diff-filter=U`.quiet().nothrow();
-  const unresolved = parseUnresolvedConflicts(unresolvedRes.stdout.toString());
-  if (unresolved.length > 0) {
-    console.error(`${RED}❌ --conclude-merge: ${unresolved.length} unresolved conflict file(s):${RESET}`);
-    for (const f of unresolved) console.error(`   ${f}`);
-    console.error(`${YELLOW}   Resolve every conflict (git add <file>), then re-run /sync --conclude-merge.${RESET}`);
-    if (import.meta.main) {
-      process.exit(1);
-    }
-  }
+const mergeHead = getMergeHeadState(process.cwd());
+const mergeProbe =
+  mergeHead.state === "active" && concludeMerge
+    ? await $`git diff --name-only --diff-filter=U`.env(gitCleanEnvForShell()).quiet().nothrow()
+    : undefined;
+const mergeDecision = assessMergeConclusion(
+  mergeHead,
+  concludeMerge,
+  mergeProbe ? { exitCode: mergeProbe.exitCode, output: mergeProbe.stdout.toString() } : undefined,
+);
+if (!mergeDecision.allowed) {
+  console.error(`${RED}❌ Cannot conclude merge: ${mergeDecision.reason}.${RESET}`);
+  for (const file of mergeDecision.paths ?? []) console.error(`   ${file}`);
+  console.error(`${YELLOW}   Resolve conflicts and retry /sync --conclude-merge, or abort the merge.${RESET}`);
+  if (import.meta.main) process.exit(1);
+}
+if (mergeDecision.allowed && mergeDecision.active) {
   console.log(`${GREEN}✓ --conclude-merge: tree fully resolved — the merge commit follows the gate battery${RESET}`);
 }
 
@@ -3276,20 +4236,31 @@ try {
         process.exit(1);
       }
     }
-    // (a) Rewrite today's session-summary header — anchor + escape pattern
-    // identical to the idempotency check in the memory-append block above.
-    const escapedEarlyMsg = msg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const summaryHeaderRe = new RegExp(`(^## Session Summary\\s*\\n)${escapedEarlyMsg}(?=\\n|$)`, "m");
+    // (a) Rewrite THIS branch's session-summary header (T-20261207-017 D2, spec
+    // docs/designs/2026-12-07-devsync-branch-aware-memory-arms-design.md): a
+    // block's identity is its marker, not its text. A text-only match can land
+    // on another branch's LANDED block (PR #2463: 11 -> 12 files rewritten in
+    // pr/20261207-exec-closure-merge-gate's block), so the rewrite is confined to
+    // a hit whose marker equals this run's branch ref. A foreign or markerless
+    // match is left byte-identical and logged; an unresolved ref rewrites
+    // nothing (fail closed).
     if (fs.existsSync(memoryFile)) {
       const memoryBefore = fs.readFileSync(memoryFile, "utf-8");
-      const memoryAfter = memoryBefore.replace(
-        summaryHeaderRe,
-        (_match: string, header: string) => `${header}${finalMsg}`,
-      );
-      if (memoryAfter !== memoryBefore) {
-        fs.writeFileSync(memoryFile, memoryAfter, "utf8");
+      const hits = findSessionSummaryHits(memoryBefore, msg);
+      const own = sessionBranch === "" ? undefined : hits.find((h) => h.branch === sessionBranch);
+      if (own !== undefined) {
+        // Line-index write — the block's heading/sections are untouched, and a
+        // CRLF checkout keeps its line ending.
+        const lines = memoryBefore.split("\n");
+        const current = lines[own.lineIndex + 1] ?? "";
+        lines[own.lineIndex + 1] = current.endsWith("\r") ? `${finalMsg}\r` : finalMsg;
+        fs.writeFileSync(memoryFile, lines.join("\n"), "utf8");
         console.log(
-          `${CYAN}ℹ️  step 6.9: commit message re-derived from the final staged set — memory session-summary header updated ("${msg}" → "${finalMsg}")${RESET}`,
+          `${CYAN}ℹ️  step 6.9: commit message re-derived from the final staged set — memory session-summary header updated for branch '${sessionBranch}' ("${msg}" → "${finalMsg}")${RESET}`,
+        );
+      } else if (hits.length > 0) {
+        console.log(
+          `${YELLOW}⚠️  step 6.9: memory session-summary header NOT updated — the block carrying this subject belongs to ${describeSessionHitOwners(hits)} and this run is on ${sessionBranch === "" ? "an unresolved branch ref" : `branch '${sessionBranch}'`}; the foreign block is left byte-identical${RESET}`,
         );
       }
     }
