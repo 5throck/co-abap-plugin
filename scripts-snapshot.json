@@ -1,8 +1,16 @@
 {
-  "created": "2026-11-29",
+  "created": "2026-12-17",
   "variant": "co-abap",
   "l1_source": "templates/common/scripts",
   "scripts": {
+    "lib/dev-sync-lock.ts": {
+      "version": "1.0.0",
+      "status": "active"
+    },
+    "helpers/sanitize-strings.ts": {
+      "version": "1.0.0",
+      "status": "active"
+    },
     "agent-create.ts": {
       "version": "1.0.2",
       "status": "active"
@@ -12,7 +20,7 @@
       "status": "active"
     },
     "agent-lifecycle-audit.ts": {
-      "version": "1.10.0",
+      "version": "1.11.0",
       "status": "active"
     },
     "agent-list.ts": {
@@ -20,7 +28,7 @@
       "status": "active"
     },
     "agent-verify.ts": {
-      "version": "1.0.2",
+      "version": "1.0.3",
       "status": "active"
     },
     "analyze-git-history.ts": {
@@ -28,15 +36,15 @@
       "status": "active"
     },
     "archive-memory.ts": {
-      "version": "1.2.0",
+      "version": "1.3.0",
       "status": "active"
     },
     "audit.ts": {
-      "version": "2.75.0",
+      "version": "2.81.0",
       "status": "active"
     },
     "bootstrap-stages.ts": {
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "active"
     },
     "changelog-normalize.ts": {
@@ -59,16 +67,20 @@
       "version": "1.3.0",
       "status": "active"
     },
-    "dependency-audit.ts": {
+    "battery.ts": {
       "version": "1.2.0",
       "status": "active"
     },
+    "dependency-audit.ts": {
+      "version": "1.4.1",
+      "status": "active"
+    },
     "external-deps.ts": {
-      "version": "1.1.0",
+      "version": "1.2.0",
       "status": "active"
     },
     "design-lint.ts": {
-      "version": "2.6.0",
+      "version": "2.6.1",
       "status": "active"
     },
     "lib/self-managed-tools.ts": {
@@ -80,7 +92,7 @@
       "status": "active"
     },
     "helpers/skills-registry.ts": {
-      "version": "1.2.0",
+      "version": "1.3.0",
       "status": "active"
     },
     "evidence-backport-scan.ts": {
@@ -92,19 +104,19 @@
       "status": "active"
     },
     "dev-sync.ts": {
-      "version": "1.59.0",
+      "version": "1.67.1",
       "status": "active"
     },
     "dispatch-parallel.ts": {
-      "version": "1.1.1",
-      "status": "active"
-    },
-    "dispatch-serial.ts": {
       "version": "1.1.2",
       "status": "active"
     },
+    "dispatch-serial.ts": {
+      "version": "1.2.0",
+      "status": "active"
+    },
     "dispatch.ts": {
-      "version": "1.1.1",
+      "version": "1.2.0",
       "status": "active"
     },
     "gen-pr-body.ts": {
@@ -112,7 +124,7 @@
       "status": "active"
     },
     "generate-ide-rules.ts": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active"
     },
     "generate-raci.ts": {
@@ -120,19 +132,19 @@
       "status": "active"
     },
     "generate-skill-graph.ts": {
-      "version": "2.2.0",
+      "version": "2.3.2",
       "status": "active"
     },
     "generate-skill-lifecycle-records.ts": {
-      "version": "1.4.0",
+      "version": "1.5.0",
       "status": "active"
     },
     "generate-version-manifest.ts": {
-      "version": "1.13.0",
+      "version": "1.15.0",
       "status": "active"
     },
     "graph-delta-log.ts": {
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "active"
     },
     "helpers/golden-reference-loader.ts": {
@@ -148,7 +160,7 @@
       "status": "active"
     },
     "helpers/extends-validator.ts": {
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active"
     },
     "helpers/upgrade-versions.ts": {
@@ -156,7 +168,7 @@
       "status": "active"
     },
     "helpers/merge-frontmatter.ts": {
-      "version": "1.8.7",
+      "version": "1.8.8",
       "status": "active"
     },
     "helpers/agent-mechanical-date-bump.ts": {
@@ -172,11 +184,15 @@
       "status": "active"
     },
     "helpers/l0-ref-policy.ts": {
-      "version": "1.3.0",
+      "version": "1.3.1",
+      "status": "active"
+    },
+    "helpers/context-current-state.ts": {
+      "version": "1.0.0",
       "status": "active"
     },
     "helpers/context-sections.ts": {
-      "version": "1.8.0",
+      "version": "1.8.1",
       "status": "active"
     },
     "helpers/markers.ts": {
@@ -184,19 +200,19 @@
       "status": "active"
     },
     "helpers/merge-state.ts": {
-      "version": "1.0.0",
-      "status": "active"
-    },
-    "helpers/scaffold-markers.ts": {
-      "version": "1.10.4",
-      "status": "active"
-    },
-    "helpers/pm-md-parser.ts": {
       "version": "1.1.0",
       "status": "active"
     },
-    "helpers/resolve-pm-stub.ts": {
+    "helpers/scaffold-markers.ts": {
+      "version": "1.10.8",
+      "status": "active"
+    },
+    "helpers/pm-md-parser.ts": {
       "version": "1.2.0",
+      "status": "active"
+    },
+    "helpers/resolve-pm-stub.ts": {
+      "version": "1.3.0",
       "status": "active"
     },
     "helpers/adoption-provenance.ts": {
@@ -243,6 +259,10 @@
       "version": "1.0.0",
       "status": "active"
     },
+    "helpers/local-patch-coverage.ts": {
+      "version": "1.0.0",
+      "status": "active"
+    },
     "helpers/local-patch-scan.ts": {
       "version": "1.1.1",
       "status": "active"
@@ -268,15 +288,19 @@
       "status": "active"
     },
     "helpers/ticket-drift.ts": {
-      "version": "1.2.0",
+      "version": "1.3.2",
+      "status": "active"
+    },
+    "helpers/memory-structure-fix.ts": {
+      "version": "1.1.1",
       "status": "active"
     },
     "helpers/memory-union-verify.ts": {
-      "version": "1.9.0",
+      "version": "1.10.0",
       "status": "active"
     },
     "hooks/agent-model-gate.ts": {
-      "version": "1.3.0",
+      "version": "1.3.1",
       "status": "active"
     },
     "hooks/codex-user-prompt-gate.ts": {
@@ -284,11 +308,15 @@
       "status": "active"
     },
     "hooks/delete-guard.ts": {
-      "version": "1.2.0",
+      "version": "1.2.1",
       "status": "active"
     },
     "hooks/gateguard-fact-force.ts": {
-      "version": "1.3.2",
+      "version": "1.3.4",
+      "status": "active"
+    },
+    "hooks/orca-model-gate.ts": {
+      "version": "1.1.1",
       "status": "active"
     },
     "hooks/pm-role-bootstrap.ts": {
@@ -296,19 +324,19 @@
       "status": "active"
     },
     "hooks/pm-dispatch-gate.ts": {
-      "version": "1.3.0",
+      "version": "1.3.1",
       "status": "active"
     },
     "hooks/post-write-lifecycle-check.ts": {
-      "version": "1.2.0",
+      "version": "1.3.0",
       "status": "active"
     },
     "hooks/pre-commit.ts": {
-      "version": "1.14.0",
+      "version": "1.16.0",
       "status": "active"
     },
     "hooks/pre-push.ts": {
-      "version": "1.9.1",
+      "version": "1.10.0",
       "status": "active"
     },
     "regenerate-agents-md.ts": {
@@ -324,7 +352,7 @@
       "status": "active"
     },
     "lib/constitution-scrub.ts": {
-      "version": "1.3.1",
+      "version": "1.3.2",
       "status": "active"
     },
     "lib/encoding-utils.ts": {
@@ -336,7 +364,7 @@
       "status": "active"
     },
     "lib/external-deps.ts": {
-      "version": "1.6.0",
+      "version": "1.7.0",
       "status": "active"
     },
     "lib/language-guard.ts": {
@@ -344,7 +372,7 @@
       "status": "active"
     },
     "lib/fleet.ts": {
-      "version": "1.2.0",
+      "version": "1.4.0",
       "status": "active"
     },
     "lib/generator-manifest.ts": {
@@ -380,11 +408,11 @@
       "status": "active"
     },
     "lib/pipeline-state.ts": {
-      "version": "1.2.0",
+      "version": "1.2.1",
       "status": "active"
     },
     "lib/platform-context.ts": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active"
     },
     "lib/propagation-map-schema.ts": {
@@ -396,7 +424,11 @@
       "status": "active"
     },
     "lib/managed-block-merge.ts": {
-      "version": "1.8.0",
+      "version": "1.9.0",
+      "status": "active"
+    },
+    "lib/orca-dispatch-lib.ts": {
+      "version": "2.1.1",
       "status": "active"
     },
     "lib/platform-skeleton-merge.ts": {
@@ -436,11 +468,11 @@
       "status": "active"
     },
     "lib/repo-integrity.ts": {
-      "version": "1.1.0",
+      "version": "1.2.1",
       "status": "active"
     },
     "lib/upgrade-policy.ts": {
-      "version": "1.58.0",
+      "version": "1.66.0",
       "status": "active"
     },
     "lib/template-vintage.ts": {
@@ -464,7 +496,7 @@
       "status": "active"
     },
     "lib/skill-graph-compat.ts": {
-      "version": "1.2.0",
+      "version": "1.3.1",
       "status": "active"
     },
     "lib/package-merge.ts": {
@@ -472,7 +504,7 @@
       "status": "active"
     },
     "lib/skills-used.ts": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active"
     },
     "helpers/version-bump.ts": {
@@ -504,7 +536,7 @@
       "status": "active"
     },
     "lifecycle-sync-audit.ts": {
-      "version": "1.24.0",
+      "version": "1.27.1",
       "status": "active"
     },
     "lint-instructions.ts": {
@@ -515,8 +547,16 @@
       "version": "1.2.0",
       "status": "active"
     },
+    "merge-gate.ts": {
+      "version": "1.8.1",
+      "status": "active"
+    },
     "migrate-quality-gates.ts": {
-      "version": "1.1.0",
+      "version": "1.1.3",
+      "status": "active"
+    },
+    "orca-dispatch.ts": {
+      "version": "2.1.1",
       "status": "active"
     },
     "resolve-variants.ts": {
@@ -528,11 +568,11 @@
       "status": "active"
     },
     "readme-lifecycle-audit.ts": {
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "active"
     },
     "render-pdf-deck.ts": {
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active"
     },
     "retry-handler.ts": {
@@ -544,23 +584,23 @@
       "status": "active"
     },
     "setup-github-branch-protection.ts": {
-      "version": "1.0.1",
+      "version": "1.1.1",
       "status": "active"
     },
     "spec-register.ts": {
-      "version": "1.6.1",
+      "version": "1.7.0",
       "status": "active"
     },
     "skill-lifecycle-audit.ts": {
-      "version": "1.15.0",
+      "version": "1.16.0",
       "status": "active"
     },
     "skill-session-review.ts": {
-      "version": "1.3.0",
+      "version": "1.5.1",
       "status": "active"
     },
     "sync-md.ts": {
-      "version": "1.4.0",
+      "version": "1.4.1",
       "status": "active"
     },
     "sync-skill-status.ts": {
@@ -568,11 +608,11 @@
       "status": "active"
     },
     "sync-agent-mirrors.ts": {
-      "version": "1.4.0",
+      "version": "1.4.1",
       "status": "active"
     },
     "sync-skills.ts": {
-      "version": "1.11.0",
+      "version": "1.12.0",
       "status": "active"
     },
     "team-builder.ts": {
@@ -580,11 +620,11 @@
       "status": "active"
     },
     "test-runner.ts": {
-      "version": "1.26.0",
+      "version": "1.26.2",
       "status": "active"
     },
     "handbook/apply-handbook-theme.ts": {
-      "version": "1.2.0",
+      "version": "1.3.0",
       "status": "active"
     },
     "handbook/build-search-index.ts": {
@@ -592,7 +632,7 @@
       "status": "active"
     },
     "handbook/check-a11y.ts": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active"
     },
     "handbook/check-authoring.ts": {
@@ -600,15 +640,15 @@
       "status": "active"
     },
     "handbook/check-external-links.ts": {
-      "version": "1.3.0",
+      "version": "1.3.4",
       "status": "active"
     },
     "handbook/check-generated-content.ts": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active"
     },
     "handbook/check-i18n-parity.ts": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active"
     },
     "handbook/check-labels.ts": {
@@ -620,7 +660,7 @@
       "status": "active"
     },
     "handbook/check-lint.ts": {
-      "version": "1.0.0",
+      "version": "1.0.2",
       "status": "active"
     },
     "handbook/check-search.ts": {
@@ -628,11 +668,11 @@
       "status": "active"
     },
     "handbook/check-spell.ts": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active"
     },
     "handbook/check-structure.ts": {
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "active"
     },
     "handbook/check-symmetry.ts": {
@@ -644,7 +684,7 @@
       "status": "active"
     },
     "handbook/deploy-handbook.ts": {
-      "version": "1.1.0",
+      "version": "1.1.2",
       "status": "active"
     },
     "handbook/extract-copycode.ts": {
@@ -652,23 +692,27 @@
       "status": "active"
     },
     "handbook/handbook-doctor.ts": {
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "active"
     },
     "handbook/handbook-sync-audit.ts": {
+      "version": "1.0.1",
+      "status": "active"
+    },
+    "handbook/migrate-sidebar-drawer.ts": {
       "version": "1.0.0",
       "status": "active"
     },
     "handbook/nav-utils.ts": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active"
     },
     "handbook/scaffold-handbook.ts": {
-      "version": "1.3.1",
+      "version": "1.4.0",
       "status": "active"
     },
     "handbook/update-footers.ts": {
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "active"
     },
     "handbook/validate-handbook.ts": {
@@ -680,19 +724,27 @@
       "status": "active"
     },
     "tests/apply-handbook-theme.test.ts": {
-      "version": "1.0.1",
+      "version": "1.1.0",
       "status": "active"
     },
     "tests/check-structure.test.ts": {
-      "version": "1.0.0",
+      "version": "1.1.1",
       "status": "active"
     },
     "tests/deploy-readme-patch.test.ts": {
-      "version": "1.0.0",
+      "version": "1.0.2",
+      "status": "active"
+    },
+    "tests/handbook-mobile-drawer.test.ts": {
+      "version": "1.2.1",
       "status": "active"
     },
     "translate-readme.ts": {
       "version": "1.0.0",
+      "status": "active"
+    },
+    "delegate.ts": {
+      "version": "1.2.0",
       "status": "active"
     },
     "typecheck.ts": {
@@ -704,11 +756,11 @@
       "status": "active"
     },
     "validate-doc-folder.ts": {
-      "version": "1.8.0",
+      "version": "1.9.0",
       "status": "active"
     },
     "validate-docs-links.ts": {
-      "version": "1.6.0",
+      "version": "1.6.2",
       "status": "active"
     },
     "validate-md-language.ts": {
@@ -716,7 +768,7 @@
       "status": "active"
     },
     "validate-model-registry.ts": {
-      "version": "2.3.0",
+      "version": "2.5.2",
       "status": "active"
     },
     "validate-surface-registry.ts": {
@@ -740,15 +792,15 @@
       "status": "active"
     },
     "validate-decisions.ts": {
-      "version": "1.4.0",
+      "version": "1.5.0",
       "status": "active"
     },
     "validate-templates.ts": {
-      "version": "1.91.0",
+      "version": "1.96.0",
       "status": "active"
     },
     "validate-variant-readiness.ts": {
-      "version": "1.2.0",
+      "version": "2.1.0",
       "status": "active"
     },
     "verify-agent-deliverables.ts": {
@@ -756,15 +808,15 @@
       "status": "active"
     },
     "verify-skill-graph.ts": {
-      "version": "2.0.0",
+      "version": "2.0.1",
       "status": "active"
     },
     "verify-memory.ts": {
-      "version": "1.3.0",
+      "version": "1.5.0",
       "status": "active"
     },
     "verify-platform-lifecycle.ts": {
-      "version": "1.6.1",
+      "version": "1.6.2",
       "status": "active"
     },
     "verify-readme-sync.ts": {
@@ -776,18 +828,26 @@
       "status": "active"
     },
     "normalize-registry-provenance.ts": {
-      "version": "1.1.0",
+      "version": "1.2.2",
       "status": "active"
     },
     "verify-skills.ts": {
       "version": "1.5.2",
       "status": "active"
     },
+    "toolchain-check.ts": {
+      "version": "2.3.0",
+      "status": "active"
+    },
     "validate-pm-extends.ts": {
-      "version": "0.3.1",
+      "version": "0.3.2",
       "status": "active"
     },
     "lib/spec-landing.ts": {
+      "version": "1.0.0",
+      "status": "active"
+    },
+    "lib/spec-record-gates.ts": {
       "version": "1.0.0",
       "status": "active"
     },

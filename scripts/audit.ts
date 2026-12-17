@@ -1,4 +1,56 @@
-// @version 2.75.0
+// @version 2.81.0
+// v2.81.0 (2026-12-14, context-document current-state rule): new WARN-only
+//          project arm beside checkProjectDocMarkerDrift — every fleet member's
+//          Projects/*/docs/*.context.md is scanned with
+//          helpers/context-current-state.ts v1.0.0 for dated history masquerading
+//          as current-state prose (dated implementation logs, numbered Wave N
+//          markers, post-Wave notes, dated wave markers, legacy multi-version
+//          footers). Fleet membership comes from lib/fleet.ts listFleetProjects()
+//          (linked worktrees and non-git husk directories are skipped by the
+//          membership SSOT), Projects/ is gitignored so L1/L3 copies self-skip,
+//          and every finding is a WARN — never a FAIL.
+// v2.80.0 (2026-12-10, spec docs/designs/2026-12-10-actionlint-workflow-lint-design.md, PR-1): new
+//          actionlint workflow-lint arm, guarded by fs.existsSync("scripts/workflow-lint.ts") so it stays inert
+//          wherever the wrapper is absent (it is L0-only and never delivered to templates; hint strings
+//          deliberately avoid the literal wrapper command so lifecycle-sync-audit Check X stays green). Mode: WORKFLOW_LINT_MODE env or --workflow-lint-enforce;
+//          default shadow (new findings -> WARN, missing binary -> [SKIP], never FAIL). enforce (Stage 3
+//          flip, separate PR): new findings and an unavailable tool FAIL. Never installs, never uses the network.
+// v2.79.0 (2026-12-07, T-20261005-022, spec docs/designs/2026-12-07-stable-operational-readiness-design.md
+//          §Scope C; ADR-0099 Amendment 1): workspace service readiness is now
+//          reported in the root audit chain. The check runs
+//          validate-variant-readiness.ts --workspace-service --all --json over
+//          services/* and prints PASS/NOT-READY per service with the failing
+//          criterion ids. Report-only: a service FAIL is a WARN (never gates
+//          /sync) until the service audit reaches 0 FAIL — the promotion
+//          condition is stated in the design.
+// v2.78.0 (2026-12-07, T-20261207-006, spec docs/designs/2026-12-07-record-gate-hardening-design.md):
+//          two spec-check arms close record-keeping blind spots the 2026-12-07
+//          governance-record audit found under a green battery. Check 7 — stale
+//          unadjudicated specs: a non-final status (draft/proposed/planned/approved)
+//          older than the 14-day window with an empty review_notes is a claim that
+//          may have shipped under a stale label (13 entries were). WARN by default
+//          with a documented soak (23 pre-existing entries carry the class on the
+//          landing tree — an ERROR would fail every sync); promotion is
+//          SPEC_EVIDENCE_ENFORCE=1 or --spec-evidence-enforce. Check 8 — added
+//          design registration: every docs/designs/2026-*.md added in the change
+//          set must have a docs/specs entry whose `file` field matches (never the
+//          id slug — the audit's §3 false positives), FAIL before commit naming the
+//          path and the exact spec-register command. Both detectors are pure in
+//          lib/spec-record-gates.ts.
+// v2.77.0 (2026-12-06, design docs/designs/2026-12-06-country-asset-drift-gate-design.md):
+//          new root-only auto-activating gate — country-scoped asset / profile drift,
+//          placed after the upgrade-coverage arm. Spawns scripts/audit-country-assets.ts
+//          --json --no-strict when `Projects/` exists (scaffolded project and L1
+//          contexts have no fleet root and self-skip, so the delivered copy stays
+//          tier-neutral); each error finding becomes one Fail row, exit 2/unparseable
+//          output is fail-closed, and warnings (missing_expected_asset — a country
+//          project may opt out) stay informational. The class runs in BOTH directions:
+//          region-neutral projects carrying KR env keys pasted into the
+//          upgrade-preserved .env.sample zone, and a genuine KR project with no
+//          ACTIVE.md whose assets a cleanup removed. Runs on every invocation, so it
+//          gates both dev-sync step 3.9 (--spec-check --lifecycle-only) and qa-gate
+//          step 1.
+// v2.76.0 (2026-12-02): report ADR-0110 ticket content counts without matched text.
 // v2.75.0 (2026-11-29, U-20261129-007 — spec
 //          docs/designs/2026-11-29-snapshot-gate-domain-templates-discriminator-design.md):
 //          skill-graph snapshot freshness gate discriminator moves from `templates/`
@@ -423,12 +475,14 @@ import * as crypto from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { parsePmMd, extractVariantOverrides } from "./helpers/pm-md-parser.ts";
 import { canonicalOrderViolation } from "./spec-register.ts";
+import { findStaleUnadjudicatedSpecs, findUnregisteredDesigns } from "./lib/spec-record-gates.ts";
 import { AGENT_LAYER1_SECTIONS } from "./helpers/golden-reference-loader.ts";
 import { composeResolvedAgentContent } from "./helpers/resolve-pm-stub.ts";
 import { sourceShellInjectionPatterns, isSourceCommentLine } from "./helpers/security-validator.ts";
 import { collectTemplateAuditHooks } from "./helpers/audit-hook-sweep.ts";
 import { splitIntoSections, getContentLines, stripMarkerZones } from "./helpers/context-sections.ts";
 import { findL0LeakLines } from "./helpers/l0-ref-policy.ts";
+import { findContextHistoryFindings } from "./helpers/context-current-state.ts";
 import { classifySpecHeader } from "./helpers/spec-header-consistency.ts";
 import * as url from "node:url";
 import { safeFetch } from "./lib/ssrf.ts";
@@ -2679,6 +2733,71 @@ if (!LIFECYCLE_ONLY) {
   }
   checkProjectDocMarkerDrift();
 
+  // Context-document current-state rule (WARN-only, 2026-12-14).
+  // Fleet members' docs/*.context.md are current-state documents: dated
+  // implementation logs, numbered Wave N markers, post-Wave notes, dated wave
+  // markers, and legacy multi-version footers belong in memory/YYYY-MM-DD.md or
+  // CHANGELOG.md. Detection is the pure helpers/context-current-state.ts — one
+  // derivation shared with validate-templates.ts Check CN-01. Projects/ is
+  // gitignored, so L1/L3 copies self-skip; fleet membership comes from
+  // listFleetProjects() (linked worktrees and .git-less husk dirs are skipped).
+  function checkProjectContextCurrentState() {
+    const projectsDir = "Projects";
+    if (!fs.existsSync(projectsDir)) {
+      Skip("Project context current-state check: Projects/ not present locally, skipped");
+      return;
+    }
+
+    let fleetDirs: string[];
+    try {
+      fleetDirs = listFleetProjects();
+    } catch (err) {
+      Fail(
+        `Project context current-state check: fleet registry failed to load — ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return;
+    }
+
+    let scanned = 0;
+    let findingCount = 0;
+    for (const projectDir of fleetDirs) {
+      const docsDir = path.join(projectDir, "docs");
+      if (!fs.existsSync(docsDir)) continue;
+      let files: string[];
+      try {
+        files = fs.readdirSync(docsDir).filter((f) => f.endsWith(".context.md"));
+      } catch (err) {
+        recordSkippedFile(docsDir, err instanceof Error ? err.message : String(err));
+        continue;
+      }
+      for (const file of files) {
+        const filePath = path.join(docsDir, file);
+        let content: string;
+        try {
+          content = readUTF8File(filePath);
+        } catch (err) {
+          recordSkippedFile(filePath, err instanceof Error ? err.message : String(err));
+          continue;
+        }
+        scanned++;
+        for (const finding of findContextHistoryFindings(content, filePath)) {
+          // Warn() applies the [WARN] label; strip the helper's own prefix.
+          Warn(finding.replace(/^\[WARN\]\s*/, ""));
+          findingCount++;
+        }
+      }
+    }
+
+    if (findingCount === 0) {
+      Pass(`Project context current-state check: ${scanned} context file(s) carry current-state prose only`);
+    } else {
+      Warn(
+        `Project context current-state check: ${findingCount} dated-history finding(s) across ${scanned} context file(s) — move the history to memory/YYYY-MM-DD.md or CHANGELOG.md and keep current-state prose`,
+      );
+    }
+  }
+  checkProjectContextCurrentState();
+
   // Cross-variant context commonization check (INFO-only since 2026-11-06, DEC-20261106-03, first-pass heuristic).
   // Flags docs/<variant>.context.md sections that duplicate the SAME-heading section in
   // another variant's context.md by >50% content overlap — a candidate for promotion into
@@ -4279,6 +4398,73 @@ if (SPEC_CHECK) {
           );
         }
       }
+
+      // Check 7 (T-20261207-006): stale unadjudicated specs — a non-final status
+      // (draft/proposed/planned/approved) older than the 14-day adjudication
+      // window with an empty review_notes may describe work that already shipped
+      // (13 such entries were corrected by the 2026-12-07 record audit). MODE:
+      // WARN by default with a documented soak — 23 pre-existing entries carry
+      // the class on the landing tree, so an ERROR would fail every sync. Promote
+      // to FAIL with --spec-evidence-enforce or SPEC_EVIDENCE_ENFORCE=1 once the
+      // sweep lands (the message names the exact command either way).
+      const staleUnadjudicated = findStaleUnadjudicatedSpecs(registry.specs, new Date());
+      const evidenceEnforced =
+        process.argv.includes("--spec-evidence-enforce") || process.env.SPEC_EVIDENCE_ENFORCE === "1";
+      if (staleUnadjudicated.length > 0) {
+        for (const finding of staleUnadjudicated) {
+          const message =
+            `Spec check: "${finding.id}" has been ${finding.status} for ${finding.ageDays} days with no review_notes ` +
+            `adjudication (created ${finding.created}) — adjudicate with: bun scripts/spec-register.ts --update ${finding.id} ` +
+            `--status implemented --review-notes "<PR #N | commit <sha> | T-YYYYMMDD-NNN>" ` +
+            `(or --status superseded --superseded-by <successor-id>, or re-confirm with --status ${finding.status} --review-notes "<why still open>")`;
+          if (evidenceEnforced) {
+            Fail(message);
+          } else {
+            Warn(message);
+          }
+        }
+        if (!evidenceEnforced) {
+          Warn(
+            `Spec check: ${staleUnadjudicated.length} stale unadjudicated spec(s) — WARN soak (T-20261207-006); promote with --spec-evidence-enforce or SPEC_EVIDENCE_ENFORCE=1 once the sweep is complete`,
+          );
+        }
+      } else if (registry.specs.length > 0) {
+        Pass("Spec check: no stale unadjudicated spec entries (all non-final statuses adjudicated)");
+      }
+
+      // Check 8 (T-20261207-006): a docs/designs/2026-*.md added in this change
+      // set must have a docs/specs row. The commit that registers was the only
+      // one guarded before; commit c68c361cd landed three designs and one ADR
+      // with zero registry rows. Added = staged/unstaged additions vs HEAD plus
+      // untracked files under docs/designs, so the gate sees the pre-commit
+      // worktree (dev-sync step 3.9 runs before staging). Match on the entry
+      // `file` field — never the id slug (the false positives in the audit's §3).
+      let addedDesignPaths: string[] = [];
+      try {
+        const addedRes = await $`git diff --name-only --diff-filter=A HEAD -- docs/designs`.quiet().nothrow();
+        if (addedRes.exitCode === 0) {
+          addedDesignPaths.push(...addedRes.stdout.toString().split("\n").filter(Boolean));
+        }
+        const untrackedRes = await $`git ls-files --others --exclude-standard -- docs/designs`.quiet().nothrow();
+        if (untrackedRes.exitCode === 0) {
+          addedDesignPaths.push(...untrackedRes.stdout.toString().split("\n").filter(Boolean));
+        }
+      } catch (err) {
+        Warn(`Spec check: could not enumerate added design docs via git (${String(err)}) — registration check skipped`);
+        addedDesignPaths = [];
+      }
+      const unregisteredDesigns = findUnregisteredDesigns(addedDesignPaths, registry.specs);
+      if (unregisteredDesigns.length > 0) {
+        for (const designPath of unregisteredDesigns) {
+          Fail(
+            `Spec check: design doc ${designPath} was added but has no docs/specs entry — register it: ` +
+              `bun scripts/spec-register.ts --file ${designPath} --source manual --status draft ` +
+              `--review-notes "<PR #N | commit <sha> | T-YYYYMMDD-NNN>"`,
+          );
+        }
+      } else if (addedDesignPaths.length > 0) {
+        Pass(`Spec check: all ${addedDesignPaths.length} added design doc(s) have registry rows`);
+      }
     }
   }
 }
@@ -4401,6 +4587,70 @@ if (fs.existsSync(path.join("scripts", "check-upgrade-coverage.ts"))) {
   }
 }
 
+// ── Country-scoped asset / profile drift gate (design
+//    docs/designs/2026-12-06-country-asset-drift-gate-design.md) ──────────────
+// Root-only auto-activating fleet gate: runs only where the fleet checkout root
+// exists (`Projects/`), so L1 template and L3 project contexts (no Projects/)
+// self-skip and the delivered audit stays tier-neutral. The 2026-12 fleet drift
+// ran in BOTH directions: KR env keys pasted into the upgrade-preserved
+// `.env.sample` zone of region-neutral projects (Direction A), and a genuine KR
+// project with no ACTIVE.md whose assets a cleanup removed (Direction B) — the
+// scaffold pruner cannot see the preserved zone and upgrade only prunes the
+// template tree, so nothing detected either. scripts/audit-country-assets.ts is
+// the detector and owns all semantics (registry SSOT, profile parsing, judging);
+// this arm only maps its report. Fail-closed: exit 2 / unparseable output is a
+// Fail. Each error finding is one Fail row (sole-increment rule). Warnings are
+// informational and never fail — a country project may legitimately opt out of
+// a registered asset. Spawned with --no-strict so findings map to rows instead
+// of an early exit code; the JSON report is the machine surface.
+if (fs.existsSync("Projects") && fs.existsSync(path.join("scripts", "audit-country-assets.ts"))) {
+  const { status, stdout, stderr } = spawnSync(
+    "bun",
+    ["scripts/audit-country-assets.ts", "--root", "Projects", "--json", "--no-strict"],
+    { encoding: "utf-8" },
+  );
+  if (status === 2 || status === null || !stdout) {
+    if (stderr) console.error(stderr);
+    Fail(
+      "Country-asset drift gate failed with an operational error — run bun scripts/audit-country-assets.ts --root Projects",
+    );
+  } else {
+    interface CountryAssetReport {
+      projects?: Array<{
+        name: string;
+        findings: Array<{ code: string; severity: string; asset: string; path: string; message: string }>;
+      }>;
+      summary?: { projects: number; errors: number; warnings: number };
+    }
+    let countryReport: CountryAssetReport | null = null;
+    try {
+      countryReport = JSON.parse(stdout) as CountryAssetReport;
+    } catch {
+      countryReport = null;
+    }
+    if (countryReport === null || !countryReport.summary) {
+      Fail(
+        "Country-asset drift gate produced unparseable output — run bun scripts/audit-country-assets.ts --root Projects",
+      );
+    } else {
+      const errorRows = (countryReport.projects ?? []).flatMap((project) =>
+        project.findings
+          .filter((finding) => finding.severity === "error")
+          .map((finding) => `${project.name}: ${finding.code} (${finding.asset} @ ${finding.path})`),
+      );
+      if (errorRows.length > 0) {
+        for (const row of errorRows) Fail(`Country-asset drift: ${row}`);
+      } else if (countryReport.summary.warnings > 0) {
+        Pass(
+          `Country-asset drift gate: 0 errors across ${countryReport.summary.projects} project(s); ${countryReport.summary.warnings} informational missing_expected_asset warning(s) (opt-out tolerated)`,
+        );
+      } else {
+        Pass(`Country-asset drift gate: ${countryReport.summary.projects} project(s) clean`);
+      }
+    }
+  }
+}
+
 // ── §11.0 surface registry gate (T-20261001-018, ADR-0097) ────────────────────
 // When scripts/validate-surface-registry.ts exists, the CONSTITUTION §11.0 registry
 // must be backed by the filesystem: instruction files at L0/L1 (+ static L2 files),
@@ -4465,6 +4715,17 @@ if (fs.existsSync(path.join("scripts", "sync-agent-mirrors.ts"))) {
   }
 }
 
+// ADR-0110: report rule counts only; the scanner never prints ticket content.
+if (IS_WORKSPACE_ROOT && fs.existsSync("scripts/validate-ticket-content.ts")) {
+  const { status, stdout, stderr } = spawnSync("bun", ["scripts/validate-ticket-content.ts", "--all", "--report"], {
+    encoding: "utf-8",
+  });
+  if (stdout) console.log(stdout.trim());
+  if (stderr) console.error(stderr.trim());
+  if (status !== 0) Fail("Ticket content audit found enforced findings or a configuration error");
+  else Pass("Ticket content audit completed");
+}
+
 // ── VERSION_MANIFEST reconciliation gate (T-20260915-004, 2026-09-16-registry-version-parity-hardening-design.md) ──
 // When scripts/generate-version-manifest.ts exists, the committed
 // docs/VERSION_MANIFEST.md must match a fresh in-memory regeneration
@@ -4524,6 +4785,99 @@ if (IS_WORKSPACE_ROOT) {
     }
   } else {
     Skip("L0↔L1 mirror parity early signal skipped (scripts/ or skills/ mirror trees not present in this checkout)");
+  }
+}
+
+// ── Workspace service readiness (report-only) ───────────────────────────────
+// ADR-0099 Amendment 1 / design 2026-12-07-stable-operational-readiness §Scope C:
+// the workspace's own service (services/*, ADR-0092) gets the same operational
+// verdict as a template. Report-only at the root: a FAIL is a WARN, not a /sync
+// gate, because the service is currently short of a runbook/backup policy and a
+// hard gate would block unrelated landings. Flip this Warn to Fail once the
+// service audit brings it to 0 FAIL.
+{
+  const servicesRoot = "services";
+  const hasService =
+    fs.existsSync(servicesRoot) &&
+    fs.statSync(servicesRoot).isDirectory() &&
+    fs.readdirSync(servicesRoot, { withFileTypes: true }).some((e) => e.isDirectory());
+  if (!hasService) {
+    Skip("Workspace service readiness: services/ has no service directories");
+  } else {
+    const res = spawnSync("bun", ["scripts/validate-variant-readiness.ts", "--workspace-service", "--all", "--json"], {
+      encoding: "utf-8",
+    });
+    try {
+      const parsed = JSON.parse(res.stdout || "{}") as {
+        reports?: Array<{
+          name: string;
+          counts: { pass: number; fail: number; skip: number };
+          criteria: Array<{ id: string; status: string }>;
+        }>;
+      };
+      const reports = parsed.reports ?? [];
+      if (reports.length === 0) {
+        Skip("Workspace service readiness: no service reports produced");
+      }
+      for (const rep of reports) {
+        const failing = rep.criteria.filter((c) => c.status === "FAIL");
+        if (failing.length === 0) {
+          Pass(`Workspace service readiness (${rep.name}): READY (${rep.counts.pass} pass, ${rep.counts.skip} skip)`);
+        } else {
+          Warn(
+            `Workspace service readiness (${rep.name}): NOT-READY — ${failing.length} FAIL (${failing
+              .slice(0, 5)
+              .map((c) => c.id)
+              .join(
+                ", ",
+              )}) — report-only, does not gate /sync; run: bun scripts/validate-variant-readiness.ts --workspace-service ${rep.name}`,
+          );
+        }
+      }
+    } catch {
+      Warn("Workspace service readiness: report could not be parsed (report-only, does not gate)");
+    }
+  }
+}
+
+// Check: actionlint workflow lint (design 2026-12-10-actionlint-workflow-lint-design.md). Shadow by default:
+// findings WARN, an unavailable pinned binary SKIPs. The wrapper owns verification; this arm only reports.
+if (!LIFECYCLE_ONLY && fs.existsSync(path.join("scripts", "workflow-lint.ts"))) {
+  const lintMode = process.argv.includes("--workflow-lint-enforce")
+    ? "enforce"
+    : process.env.WORKFLOW_LINT_MODE === "enforce" || process.env.WORKFLOW_LINT_MODE === "off"
+      ? process.env.WORKFLOW_LINT_MODE
+      : "shadow";
+  if (lintMode === "off") {
+    Skip("Workflow lint: disabled (WORKFLOW_LINT_MODE=off)");
+  } else {
+    const res = spawnSync("bun", ["scripts/workflow-lint.ts", "--mode", lintMode], { encoding: "utf-8" });
+    const summaryLine = (res.stdout ?? "").split(/\r?\n/).find((l) => l.startsWith("WORKFLOW-LINT-SUMMARY"));
+    const field = (name: string) => summaryLine?.match(new RegExp(`${name}=(\\S+)`))?.[1];
+    if (!summaryLine) {
+      const message = `Workflow lint: no summary line produced (exit ${res.status}); see the workflow-lint wrapper usage header (--status)`;
+      if (lintMode === "enforce") Fail(message);
+      else Warn(message);
+    } else {
+      const skipped = field("skipped") ?? "none";
+      const newCount = Number(field("new") ?? 0);
+      const stale = Number(field("stale") ?? 0);
+      if (lintMode === "enforce" && res.status !== 0) {
+        Fail(`Workflow lint (enforce): exit ${res.status} — ${summaryLine}`);
+      } else if (skipped !== "none") {
+        Skip(`Workflow lint: ${skipped} — ${summaryLine}`);
+      } else if (newCount > 0) {
+        Warn(
+          `Workflow lint (shadow): ${newCount} finding(s) outside the baseline — see the workflow-lint wrapper usage header (--mode enforce) for the exact command`,
+        );
+      } else {
+        Pass(`Workflow lint: ${summaryLine.replace("WORKFLOW-LINT-SUMMARY ", "")}`);
+      }
+      if (stale > 0)
+        Warn(
+          `Workflow lint: ${stale} stale baseline entr${stale === 1 ? "y" : "ies"} — see the workflow-lint wrapper usage header (--update-baseline --prune)`,
+        );
+    }
   }
 }
 

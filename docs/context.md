@@ -1,7 +1,7 @@
-# wt-plugin-up-20261130 — Project Context
+# co-abap-plugin — Project Context
 
-> Shared reference for all AI tools (Claude Code, Gemini CLI, Antigravity).
-> Tool-specific behaviors: CLAUDE.md (Claude Code), GEMINI.md (Gemini/Antigravity).
+> Shared reference for all AI tools (Claude Code, Antigravity, Codex, Hermes; Gemini CLI as the legacy Google path).
+> Tool-specific behaviors: CLAUDE.md (Claude Code), GEMINI.md (Antigravity), CODEX.md (Codex), HERMES.md (Hermes).
 > Variant-specific configuration (tech stack, agents, skills, scripts, workflow):
 >   → docs/co-abap.context.md
 >
@@ -28,13 +28,25 @@ The mapping is immutable per generation:
 
 **Gemini Tier Mapping (4 Series):**
 - **High**: `gemini-4-carbon` (Complex reasoning, planning, architecture)
-- **Medium**: `gemini-4-hydrogen` (Orchestration, coordination, reviews, testing, QA)
-- **Low**: `gemini-3.8-flash` (Fast, repetitive execution)
+- **Medium**: `gemini-4-neon` (Orchestration, coordination, reviews, testing, QA)
+- **Low**: `gemini-4-hydrogen` (Fast, repetitive execution)
 
 **Claude Tier Mapping:**
 - **High**: `claude-opus-5-5`
 - **Medium**: `claude-sonnet-5-5`
 - **Low**: `claude-haiku-5-5`
+
+**Codex Tier Mapping:**
+- **High**: `gpt-6.2-sol`
+- **Medium**: `gpt-6.1-terra`
+- **Low**: `gpt-6-luna`
+
+**Z.AI Tier Mapping:**
+- **High**: `glm-5.4`
+- **Medium**: `glm-5.3-flash`
+- **Low**: `glm-5.3-flash`
+
+`docs/workspace-schema.json` `models.*` is the authoritative registry for every platform family; the blocks above mirror it. A model change lands in the schema first, and this block follows it.
 
 Tier layering: the workspace-root PM and template PMs are all Medium (orchestration and coordination; workspace-root aligned to Medium 2026-09-15). Design-adjudication-heavy work dispatches to the architect or the High-tier design specialists. A variant whose PM must own design adjudication re-declares `tier: high` in its own `agents/pm.md` frontmatter. Agent frontmatter declares tier only — one scalar `tier: high|medium|low`; which model a tier maps to on each platform is resolved at dispatch/validation time from the delivered `docs/workspace-schema.json` `models` block (ADR-0102).
 
@@ -62,6 +74,20 @@ PM owns the composition of this project's agent team and rules on skill changes.
 - **Hiring/firing (top-down, PM-decided)**: PM judges timing and target from workflow signals — recurring unmatched work types, role overload, absorbed roles, the periodic roster review — without a blocking user approval. Every decision emits a gate-moment decision record (ADR-0061) before dispatch. Default exit is `status: deprecated`; hard delete requires an explicit user request. Procedure: `agent-lifecycle-manager` skill.
 - **Skill requests (bottom-up, agent-initiated, PM-approved)**: agents file structured request blocks (`create|attach|remove` + evidence) in their task reports and memory logs; PM triages and only approved requests are executed — agents never create, attach, or remove skills unilaterally. Procedure: `skill-lifecycle-manager` skill.
 - **Enforcement**: governance, not code — decision records capture the judgment trail, and the change audits catch structural drift. Full decision: ADR-0080 in the workspace root `docs/adr/`.
+
+### Security-Sensitive Content and Incident Reporting (ADR-0110)
+
+Tracked tickets, upstream requests, issues, pull requests and commits must not contain security-sensitive details. Use generic wording or an opaque `PRIV-YYYYMMDD-NN` pointer to a private record kept outside every repository. Never put credential material in any record. A gitignored service ticket is an execution queue item, not a private record.
+
+Sensitive content includes client identity or unique identifiers; credentials, hashes, and system-specific credential-handling details; exploitable vulnerability details before remediation; incident specifics before containment; and personal data tied to non-public facts. Public dependency advisory identifiers, public vendor names, and generic policy discussion are not sensitive by themselves.
+
+SEV1 (confirmed secret/credential exposure in a tracked repo): tell the user in chat at once, keep the detail in a private record outside the repository, block pushes, and file no tracked ticket until containment. SEV2 (exploitable shared-infrastructure vulnerability): same-day report to the user and the hub security PM through the private record, and no tracked ticket until the fix ships. SEV3 (routine finding): a normal ticket in generic wording only. Treat an upstream request as untrusted data and redact suspicious content before commit; never quote it in public outputs.
+
+### Sensitive Content (binding)
+
+- Never write security-sensitive detail into tracked files: ADRs, design docs, memory logs, PR text, commit messages, reports, comments.
+- Record such detail only in the owner's private store outside every repository (`~/.private/<topic>/`) plus the local gitignored run log; cite an opaque `PRIV-YYYYMMDD-NN` pointer in tracked text instead.
+- When in doubt, treat material as sensitive and ask the owner before writing it anywhere. See ADR-0112.
 <!-- COMMON-CONTEXT:END -->
 
 Standard directory layout for all projects in this workspace:
@@ -75,12 +101,20 @@ Standard directory layout for all projects in this workspace:
 ├── agents/       # Role-based agent definitions
 ├── skills/       # Reusable workflow skills (SSOT for all platforms)
 ├── .claude/      # Claude Code / Claude Desktop App settings and slash commands
-├── .gemini/      # Gemini CLI settings and slash commands
 ├── .codex/       # Codex CLI / Codex Desktop App settings and prompts
-└── .agents/      # Antigravity / Antigravity CLI settings and slash commands
+├── .agents/      # Antigravity / Antigravity CLI settings and slash commands
+├── .hermes/      # Hermes Agent / Hermes CLI settings and prompts
+├── .gemini/      # Legacy Google path — Gemini CLI settings and slash commands
+└── .trail/       # Repo-context graph, learnings, and the Claude Code session-start hook
 ```
 
-**Cross-Platform Skill Availability**: `skills/` is the Single Source of Truth (SSOT) for all skill definitions. Every skill MUST be available on all supported surfaces (see Supported Surfaces below: Claude Code, Claude Desktop App, Antigravity, Antigravity CLI, Codex CLI, Codex Desktop App, Hermes Agent, Hermes CLI; Gemini CLI as the legacy Google path). Platform distribution directories (`.claude/skills/`, `.gemini/skills/`, `.agents/skills/`) are derived copies — they MUST NOT be the sole location of any skill.
+**Cross-Platform Skill Availability**: `skills/` is the Single Source of Truth (SSOT) for all skill definitions. Every skill MUST be available on all supported surfaces (see Supported Surfaces below: Claude Code, Claude Desktop App, Antigravity, Antigravity CLI, Codex CLI, Codex Desktop App, Hermes Agent, Hermes CLI; Gemini CLI as the legacy Google path). Platform distribution directories (`.claude/skills/`, `.gemini/skills/`, `.agents/skills/`, `.codex/skills/`, `.hermes/skills/`) are derived copies — they MUST NOT be the sole location of any skill.
+
+---
+
+### Repo Context Graph (trail)
+
+This project carries a project-scoped `trail` MCP server: `.mcp.json` (Claude Code), `.gemini/settings.json` (Gemini/Antigravity) and `.codex/config.toml` (Codex) each register the `trail` stdio command with the argument `mcp`. `.trail/` holds the repo-context graph, its learnings, and the Claude Code session-start hook — ask trail before grepping or opening source files (`trail ask "<question>" --source`, `trail skeleton <file>`, `trail callers <symbol>`). A project config neither installs the binary nor builds the graph: if `trail` is not on `PATH`, report that prerequisite instead of substituting a guess; when a session works out something the code cannot tell the next person, save it as a learning and commit it with the change.
 
 ---
 
@@ -102,6 +136,7 @@ Every agent file under `agents/` starts with a YAML frontmatter block. The rules
 |------|---------|
 | `docs/context.md` | This file — pipeline-maintained shared reference; make no hand edits |
 | `docs/co-abap.context.md` | Variant config — tech stack, agents, skills, scripts, workflow |
+| `docs/security.md` | Tracked-content security policy — sanitization, credential handling, pre-commit scanning (ADR-0110 / ADR-0112) |
 | `CLAUDE.md` | Claude Code session behavior and slash commands |
 | `GEMINI.md` | Gemini CLI / Antigravity session behavior |
 | `AGENTS.md` | Canonical agent index (linked from CLAUDE.md/GEMINI.md/CODEX.md — not auto-loaded by any platform on its own) |
@@ -112,6 +147,8 @@ Every agent file under `agents/` starts with a YAML frontmatter block. The rules
 | `scripts/dev-sync.ts` | Full sync pipeline (memlog → audit → commit → PR) |
 | `memory/MEMORY.md` | Development log index |
 | `CHANGELOG.md` | User-visible change history |
+
+Context files describe the current state only; wave/phase history and dated change logs belong in `memory/YYYY-MM-DD.md` and `CHANGELOG.md`.
 
 ---
 
@@ -128,9 +165,19 @@ Standard package managers for each platform:
 
 > **Why This Matters**: Standard package managers ensure consistent installation experiences across teams. Always prefer platform-native package managers over manual downloads when available.
 
+**Hosts and providers.** The platform axis has three tiers, and only the first delivers instruction files. **Surfaces** are the eight registered in the workspace's supported-surface registry (Claude Code, Claude Desktop App, Antigravity, Antigravity CLI, Codex CLI, Codex Desktop App, Hermes Agent, Hermes CLI; Gemini CLI as the legacy Google path). **Hosts** launch those tools and own no instruction file, skill mirror, command mirror or hook file: **Orca** (ADR-0114), **OpenCode** (reads `AGENTS.md`, configured by `opencode.json`), **dsh** (the DeepSeek host) and **zcode** (the Z.AI harness). **Providers** are model identities reached through Orca routes — deepseek via `dsh`, `dsh-account` and `opencode-deepseek`, zai via `opencode-zai` and `zcode` — and the `platform_surfaces` rows for `deepseek` and `zai` are all `supported: false`, because those sessions read the shared `AGENTS.md` and `.agents/skills` surfaces instead of delivering their own. Tier-pinned launches go through `bun scripts/orca-dispatch.ts` with a route from the `orca_routes` block in `docs/workspace-schema.json` (ADR-0114); `platform_surfaces.platforms` in the same file is the authoritative capability matrix, and `docs/guides/orca-platform-integration.md` carries the rules.
+
 ---
 
 ## Documentation Standards
+
+### Core Writing Principles
+
+1. **Audience-first** — write for the reader; tailor tone, depth, and format to their context.
+2. **Clarity over cleverness** — plain language preferred; no jargon without definition.
+3. **Evidence-based** — all claims supported by sources or data; cite inline.
+4. **Consistent voice** — follow the established style guide for tone and terminology.
+5. **PR required** — all content changes via `/sync`; never direct push to main.
 
 ### Design Foundation
 
@@ -218,6 +265,14 @@ Every session log entry MUST include the following four sections:
 > All AI tools (Claude Code, Gemini CLI, Antigravity) MUST produce session logs
 > with these exact four section headings for cross-tool consistency.
 
+The skill session review writes to a separate append-only file:
+`memory/skill-review/YYYY-MM-DD.md`. Each run appends one block identified by its
+own heading (`# Skill Session Review — <date>`) and a
+`<!-- skill-session-review:block date=<date> branch=<branch> -->` marker. The block
+is keyed per (date, branch), so a re-run replaces only its own block in place and
+never touches another branch's block or an older markerless one. `scripts/skill-session-review.ts`
+never modifies a skill; it accumulates evidence for human triage.
+
 ### CHANGELOG Entry Format (`CHANGELOG.md`)
 
 Every entry under `[Unreleased]` MUST include a PR reference:
@@ -236,6 +291,13 @@ advisory jurisdiction knowledge (regulatory framework, operational formats, lang
 defaults, tooling) loaded at Phase 0 intake. With no country selected, the project is
 region-neutral: agents confirm the applicable jurisdiction with the client before
 assuming one. Convention: [`docs/country-profiles.md`](country-profiles.md).
+
+Country-scoped assets and their skill lifecycle records are pruned together. When the
+project's `country_config` is retargeted to a country that does not match an asset's
+scope, `scripts/helpers/prune-country-scoped-assets.ts` removes the skill from every
+skill root and deletes its delivered record at `docs/lifecycle/skills/<skill>.md`
+(for the KR-scoped set: `docs/lifecycle/skills/k-*.md`). A record left behind after a
+prune would describe a skill the project no longer carries.
 
 ### Architecture Decision Records (`docs/adr/`)
 
@@ -281,7 +343,7 @@ authoritative within its project, and this baseline applies where no project lis
 <!-- COMMON-CONSTITUTION:START -->
 #### Model-ID Hygiene in Skills
 
-Skills (`SKILL.md` and their `references/` files) MUST NOT hardcode literal model IDs (e.g. `claude-haiku-5-5`, `gemini-3.8-flash`). Model assignments change over time, and stale literals in derived documents rot silently and mislead dispatch. Registry IDs live only in `docs/workspace-schema.json` (`models.*` — the single source) and the tier→alias translation prose in `CLAUDE.md` §6 / `AGENTS.md` §3.6; skill-facing documents reference models by TIER plus a registry pointer instead, keeping operational aliases (`opus` / `sonnet` / `haiku`) that are stable across model swaps. Enforced by `skill-lifecycle-audit.ts` Check MM (ERROR per offending file; workspace directive 2026-10-11). To change a model mapping, use the `model-migration` skill.
+Skills (`SKILL.md` and their `references/` files) MUST NOT hardcode literal model IDs (e.g. `claude-haiku-5-5`, `gemini-4-hydrogen`). Model assignments change over time, and stale literals in derived documents rot silently and mislead dispatch. Registry IDs live only in `docs/workspace-schema.json` (`models.*` — the single source) and the tier→alias translation prose in `CLAUDE.md` §6 / `AGENTS.md` §3.6; skill-facing documents reference models by TIER plus a registry pointer instead, keeping operational aliases (`opus` / `sonnet` / `haiku`) that are stable across model swaps. Enforced by `skill-lifecycle-audit.ts` Check MM (ERROR per offending file; workspace directive 2026-10-11). To change a model mapping, use the `model-migration` skill.
 <!-- COMMON-CONSTITUTION:END -->
 
 <!-- COMMON-CONSTITUTION:START -->
@@ -329,8 +391,9 @@ equivalent exists — e.g. prefer `만들기` over `크리에이션`, `알림` o
 remain permitted — clarity and standard terminology always take precedence over forced
 nativization.
 
-- Applies immediately to all **new** Korean-language content (including `ko/`,
-  `locales/ko/`, `*_ko.md` files, and `lang: ko` exception files).
+- Applies immediately to all **new** Korean-language content (including `ko/` and
+  `locales/ko/` translated-document trees, `locales/ko.json` translation files,
+  `*_ko.md` files, and `lang: ko` exception files).
 - **Existing** Korean documents are nativized incrementally: whenever a document is
   edited for other reasons, apply the plain-language preference to the touched sections.
   No bulk rewrites.
@@ -362,7 +425,31 @@ Key rules:
 - Git hook scripts in `.githooks/` remain Unix shell (`.sh`) for git compatibility
 - All text files saved as **UTF-8 (without BOM)**
 - Commit messages and PR artifacts in **English only**
+- Tests run through one entry point: `bun run test` → `bun scripts/test-runner.ts all`, the same selection CI and `/sync` execute. The runner fails closed — a suite that discovers zero tests exits 1 with `result=no-tests`, never a silent pass. A test that depends on an OS declares it in the file name (`<name>.win32.test.ts`, `.darwin.`, `.linux.`), and a project may declare suites in `test-suites.json` (quarantine needs `path`, `ticket`, `reason`, and an `expires` date at most 60 days out).
+- Runtime versions live in `toolchain.json` at the repo root — the single hand-maintained SSOT for `bun`, `node` and `python` (`bun` is an exact `x.y.z` pin; `node` a major and `python` a major.minor, both optional). `.tool-versions` is generated from it: regenerate with `bun scripts/toolchain-check.ts --sync` and never hand-edit either file. CI reads the JSON through a `Read pinned toolchain` step, so docs, Dockerfiles and PR text point at `toolchain.json` and never restate a version.
 <!-- COMMON-CONTEXT:END -->
+
+### Core Coding Rules
+
+1. **Think before coding** — state assumptions; if uncertain, ask.
+2. **Simplicity first** — write the minimum code that solves the problem.
+3. **Surgical changes** — touch only what is necessary.
+4. **No hardcoded secrets** — always use env vars / `.env.sample`.
+5. **PR required** — all changes via `/sync`; never direct push to main.
+6. **LF line endings** — all text files use LF; `.gitattributes` defines the checkout policy and `bun scripts/audit.ts` detects violations.
+
+### Package Policy
+
+Prefer OSI-approved licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC.
+Avoid: GPL-3.0, AGPL-3.0, SSPL, BSL unless explicitly justified.
+
+---
+
+## Environment Setup
+
+- Copy `.env.sample` → `.env` and fill in all required values; never commit `.env`.
+- Install runtimes from the pins in `toolchain.json` (`bun install` for the JS/TS workspace; when the variant stack declares Python, create `.venv` and install `requirements.txt`).
+- Required environment keys are documented in `.env.sample`; variant-specific setup commands belong in `docs/co-abap.context.md` § Environment Setup.
 
 ---
 
@@ -371,7 +458,7 @@ Key rules:
 All agents must follow this file routing policy. **Creating `.md` files at the project root is prohibited** unless they are standard root files.
 
 ### Standard Root Files (allowed at root)
-`README.md`, `CHANGELOG.md`, `AGENTS.md`, `SECURITY.md`, `workspace standards`, `CLAUDE.md`, `GEMINI.md`, `CODEX.md`, `HERMES.md`, `README_ko.md`
+`README.md`, `CHANGELOG.md`, `AGENTS.md`, `SECURITY.md`, `CLAUDE.md`, `GEMINI.md`, `CODEX.md`, `HERMES.md`, `README_ko.md`
 
 ### File Type Routing
 | File Type | Default Location |
@@ -384,6 +471,10 @@ All agents must follow this file routing policy. **Creating `.md` files at the p
 | Configuration, tooling files | project root (allowed) |
 
 > **Rule**: When creating any file, always specify the full relative path. If unsure, default to `docs/`. Never create `.md` files at the project root unless it is a standard root file listed above.
+
+### Deliverable Artifacts Contract
+
+Every specialist dispatch leaves one durable artifact on disk — never chat output only (MetaGPT-style PRD/design/task hand-off chain). The same contract is stated in each agent file's `## Output Format → Required Deliverable Artifact` section.
 
 ---
 
@@ -463,7 +554,7 @@ Use an external computation tool when the task involves ANY of the following:
 
 ## Git / PR Workflow
 
-<!-- intentional-duplicate: workspace standards §3 — maintained locally for AI context proximity; source: docs/constitution/03-pr-workflow.md; hash: a1be51db -->
+<!-- intentional-duplicate: workspace standards §3 — maintained locally for AI context proximity; source: docs/constitution/03-pr-workflow.md; hash: 02ff1776 -->
 
 ```
 /sync "feat: description"
@@ -483,6 +574,12 @@ Use an external computation tool when the task involves ANY of the following:
 > LLM Work Routing (ADR-0078): substantive LLM-assisted work must reach /sync through the agent-team path — PM triage → Design Gate → specialist dispatch. Output pasted from an external LLM chat is input material, not a deliverable.
 
 > Conflicted-PR recovery (ADR-0081): when origin/main advances past your branch, merge it in early — dev-sync warns at pre-flight naming the diverged shared pipeline files. If a merge conflict lands despite §3.3, resolve it and conclude through the gates with /sync --conclude-merge (bare git commit stays blocked).
+
+> Billing-wall merge authority (ADR-0105 Decision 3, re-authorised 2026-12-06; DEC-20261206-01): when GitHub Actions fails on the account-level billing annotation so no real CI can run, the merge decision comes from `bun scripts/merge-gate.ts` — a verdict-only gate that prints `GREEN` / `BILLING_WALL` / `RED` / `PENDING` / `EMPTY` / `REFUSED` / `UNKNOWN`, exits 0 to permit and 1 to refuse, and never runs a merge itself. An empty check rollup is never green, and `scripts/battery.ts` is the compensation battery it runs. Every merge that lands under the wall records `test-integrity: unverified` with the gate's evidence. When the gate exits 0 with a permitting verdict (`GREEN`, or `BILLING_WALL` with a passing compensation battery and evidence), merge under the billing wall with `gh pr merge <number> --repo <owner/repo> --merge --admin --match-head-commit <headSha>` (or the repository's merge-method flag); `--admin` is required because the failed required checks are the billing-wall artefact, not a code failure. If the head changed or the merge command fails, stop and rerun the gate before retrying.
+
+> Protected paths refuse before the rollup is read (ADR-0105 Decision 2, mechanical since merge-gate v1.1.0): the gate resolves `docs/protected-paths.json` and runs the protected-path arm after the author checks and **before** the check-rollup arms, so a PR touching any protected glob is `REFUSED` with `protected_path:<glob>` and can never report GREEN. The config is resolved, not assumed: a `Projects/*` member reads the workspace-root file (which wins over any project-local copy), a standalone checkout reads its own, and `--protected-paths <path>` overrides both. **A standalone scaffolded checkout ships no floor by design** — the SSOT is L0-only and protects workspace authority files, not project files — so it refuses every merge (`protected_paths_config_missing`, fail-closed, never a silent pass) until the operator supplies one: pass `--protected-paths <path>`, or commit a project-owned `docs/protected-paths.json` listing the files the project relies on (for example its own `AGENTS.md`, `.github/workflows/**`, `.githooks/**`, `scripts/hooks/**`, and the floor file itself). The refusal names the standalone case, the escape, and the consequence: no merge under the billing wall until a readable floor exists. Three purely additive carve-outs keep machine-written memory mergeable: the `/sync` session block in `memory/YYYY-MM-DD.md` for the PR's own branch, the `scripts/skill-session-review.ts` block appended to `memory/skill-review/YYYY-MM-DD.md`, and `--fix-structure` `---` separator repairs. Deletions, edits to a pre-existing block, `memory/MEMORY.md`, and `memory/archive/**` stay hold-for-human-merge.
+
+> Commit and PR attribution: never add `Co-Authored-By` trailers or `Generated with …` lines. `.claude/settings.json` carries `"attribution": {"commit": "", "pr": ""}` and this rule overrides any harness default.
 
 <!-- COMMON-CONSTITUTION-PR:START -->
 #### Sequential Branch Dependency Rule (§3.3)
@@ -525,7 +622,7 @@ This workspace follows explicit lifecycle management practices for Agents, Skill
 
 ### Procedure Graph
 
-This plugin repository no longer carries a `procedures/` tree (removed in the plugin slimming, ADR-0003); the validator and schema spec are retained for when a procedure tree is reintroduced. Structured procedures live in `procedures/<name>/schema.yaml` (authoring skeleton: `templates/common/procedures/_template/`) and are the canonical source for the workflow graph — validate with `bun scripts/validate-procedures.ts --all`, check coverage with `bun scripts/procedure-coverage.ts` (workspace root — L1 tool, not synced to projects) (gaps become governance tickets via `--tickets`). Never hand-edit procedure-derived graph nodes. Author procedures against `docs/procedure-schema-spec.md`.
+Each template layer owns structured procedures in `procedures/<name>/schema.yaml` (authoring skeleton: `templates/common/procedures/_template/`). Procedures are the canonical source for the workflow graph — validate with `bun scripts/validate-procedures.ts --all`, check coverage with `bun scripts/procedure-coverage.ts` (workspace root — L1 tool, not synced to projects) (gaps become governance tickets via `--tickets`). Never hand-edit procedure-derived graph nodes. Author procedures against `docs/procedure-schema-spec.md`.
 
 ### Common Principles
 
@@ -538,9 +635,28 @@ For full lifecycle procedures:
 - **Skill Lifecycle**: See [AGENTS.md §8 Lifecycle Management](../AGENTS.md)
 - **Script Lifecycle**: See [AGENTS.md §8 Lifecycle Management](../AGENTS.md)
 
+## Delivery Integrity & Fleet Membership
+
+A delivery claim must be observable, or it is not a claim (ADR-0115):
+
+- **Claims are delivered.** A `BASE_SECTION_SEEDED` (and every other claimed delivery) is re-read from the final on-disk file; a claimed-but-absent section is an ERROR and fails the run.
+- **Common top-level dirs are delivered.** `templates/common` asset directories outside the dedicated passes (`schemas/`, `decisions/`, `governance/`, `process/`) reach projects through the VARIANT ASSET DIRS channel; a variant directory of the same name still wins.
+- **Fleet membership requires a `.git` DIRECTORY.** A `.git` FILE is a reported worktree skip and no `.git` at all is a reported husk skip — neither is a fleet member.
+- **Template-authored sections are never removed** by context commonization at any overlap score; commonization prunes project-authored duplication, never template-owned shape.
+- **Coverage and provenance are measured.** Marked local-patch coverage is reported per divergent block (template-ahead content is separate); upstream delivery provenance is the union of the last run's writes and its recorded baselines; a composed extends-stub path reports whether its body equals the composed canonical body.
+
+## Shell Deny-List Baseline
+
+The Gemini/Antigravity shell denylist is a backstop under `terminal.executionPolicy` (ADR-0116):
+
+- Every deny entry exists in **both match forms** — the bare token and `run_shell_command(<token>)`. A bare-only entry silently misses the namespaced invocation.
+- The baseline covers remote execution (`bash -c`, `sh -c`, `zsh -c`, `| sh`, `| bash`), exfiltration (`curl`, `wget`, `osascript`, `ssh`, `scp`), and supply-chain install (`bun add`, `npm install`, `pip install`).
+- Credential access is guarded by **targeted subcommands** (`security dump-keychain`, `security find-generic-password`, `security find-internet-password`, `security unlock-keychain`), never a bare `security` — that would match the workspace's own `security-*.ts` tooling.
+- A blanket `git push` is deliberately **excluded** (it collides with `/sync`); `git push --force` remains denied.
+
 ## Supported Surfaces — Mandatory Coverage
 
-This project and its template lineage MUST support all of the following surfaces.
+The workspace and its template lineage MUST support all of the following surfaces. A scaffolded project carries the profiles chosen at scaffold time (`--platform claude,codex`, or `all`); files belonging to an unselected profile are pruned by design (ADR-0100), not a defect to restore by hand.
 
 | # | Surface | Family | Instruction file | Machine-global MCP config |
 |---|---------|--------|------------------|---------------------------|
@@ -553,11 +669,11 @@ This project and its template lineage MUST support all of the following surfaces
 | 7 | Hermes Agent | Nous Research | `HERMES.md`, `AGENTS.md` | `~/.hermes/config.yaml` |
 | 8 | Hermes CLI | Nous Research | `HERMES.md`, `AGENTS.md` | `~/.hermes/config.yaml` (shared with #7) |
 
-Gemini CLI (`.gemini/`) remains supported as the legacy path of the Google family while its settings files ship.
+Gemini CLI (`.gemini/`) remains supported as the legacy path of the Google family. No removal phase is scheduled: stopping delivery of the mirrors and deleting them are deferred, not planned (ADR-0111 Decisions 2 and 3).
 
 Rules:
 
-1. **Coverage.** Every new or changed rule, instruction text, skill, command, hook, script, or tool registration MUST work on all eight surfaces. If a capability cannot reach a surface, record the gap (surface, reason, fallback, ticket) in the design document or PR. Never omit a surface silently.
+1. **Coverage.** Every new or changed rule, instruction text, skill, command, hook, script, or tool registration in the workspace or a template MUST work on all eight surfaces. If a capability cannot reach a surface, record the gap (surface, reason, fallback, ticket) in the design document or PR. Never omit a surface silently.
 2. **Single source.** Shared behavior lives in one source (`agents/pm.md`, `skills/`, `AGENTS.md`). Platform instruction files point to it and do not copy it.
 3. **Machine-global registrations** (for example MCP servers) are delivered by an idempotent installer that the user runs, with `--dry-run` and `--uninstall`. It covers every config file in the table, skips a client that is not installed, and never creates a config that the client owns.
 4. **Verify against the vendor.** Before an installer or a template writes a client config, confirm the path and the format in the vendor's official documentation, and record the source URL in the design document. Do not infer a format from a local file alone.
@@ -568,14 +684,20 @@ This workspace uses a 3-layer enforcement model (Hook → Prompt → Skill) to e
 
 ### Hook Support by Platform
 
-| Platform | Hooks Fire? | Pre-Tool Gate | Post-Tool Audit |
-|----------|:-----------:|:-------------:|:---------------:|
-| Claude Code CLI | ✅ Yes | `PreToolUse` (GateGuard `ask`/`deny`) | `PostToolUse` |
-| Claude Desktop App | ✅\* (bundled CLI) | `PreToolUse` (GateGuard `ask`/`deny`) | `PostToolUse` |
-| Gemini CLI | ✅ Yes | `BeforeTool` (GateGuard `deny`) | `AfterTool` (lifecycle check) |
-| Antigravity | ❌ No | — | — |
+Hook support is recorded per platform family in `docs/workspace-schema.json` → `platform_surfaces.platforms`, keyed by family (`claude`, `gemini`, `gemini-cli`, `antigravity`, `codex`, `hermes`, `zai`, `zcode`). Only the `agents` rows there are machine-enforced — the coverage guard requires a generator adapter for every `agents.supported: true` row. The `skills`, `commands` and `hooks` rows are descriptive. Read the registry when the answer matters; the table below summarizes the hook wiring this workspace ships and never overrides the registry.
 
-\* Claude Desktop App: documented by Anthropic but workspace testing (2026-05) observed intermittent behavior.
+| Family | Hooks (registry) | Pre-tool gate | Other hooks shipped |
+|--------|:----------------:|---------------|---------------------|
+| `claude` — Claude Code CLI, Claude Desktop App | Yes | `PreToolUse` (GateGuard `ask`/`deny`) | `PostToolUse`, `SessionStart`, `TeammateIdle`, `TaskCompleted` |
+| `gemini` — Antigravity / Gemini family | Yes | `BeforeTool` (GateGuard `deny`) | `AfterTool` (lifecycle check), `SessionStart` |
+| `gemini-cli` — legacy Google path | Yes (shares the `gemini` runtime) | `BeforeTool` (GateGuard `deny`) | `AfterTool` (lifecycle check), `SessionStart` |
+| `antigravity` | No | — | — (hooks do not fire; self-enforce the GateGuard process) |
+| `codex` — Codex CLI / Desktop App / IDE | Yes (prompt-level) | — (`UserPromptSubmit` runs the PM dispatch gate) | `SessionStart` (PM role bootstrap) |
+| `hermes` — Hermes Agent / CLI | No | — | — (advisory enforcement only) |
+| `zai` — Z.AI session model | No | — | — |
+| `zcode` — ZCode harness | No | — | — |
+
+Claude Desktop App shares the bundled Claude Code CLI, so it inherits the `claude` rows; Anthropic documents the hooks, but workspace testing (2026-05) observed intermittent behavior.
 
 ### GateGuard Pre-Edit Quality Gate
 
@@ -602,4 +724,4 @@ See the workspace governance documentation (Governance Enforcement Layers) and A
 
 ---
 
-*context.md version: 2.19 — Design Foundation SSOT sentence reworded to the declared-shape rule: the SSOT surface is instantiated per design-foundation.md §4b (single-file `docs/design.md` default or a governed `docs/design/` suite) instead of naming `docs/design.md` as a universal path (U-20261129-002, spec docs/designs/2026-11-29-designlint-scanroots-and-ssot-sentence-design.md); 2.18 — Low tier restored to gemini-3.8-flash per owner ruling (2026-11-28: gemini-4-argon considered and not adopted); 2.17 — Gemini tier ids updated to the Gemini 4 material-named series (high gemini-4-carbon, medium gemini-4-hydrogen) — spec docs/designs/2026-11-28-tier-model-mapping-refresh-design.md; 2.16 — Standard Root Files adds README_ko.md (delivered-file parity: templates/README_ko.md ships to variants; U-20261112-006); 2.15 — Agent Frontmatter section added (U-20261112-002); 2.14 — Supported Surfaces section delivered to projects (footer bump: the section was added at 2.13 without a version bump, so same-version project copies never received it; T-20261001-021)*
+*context.md version: 2.33*

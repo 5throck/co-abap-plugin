@@ -24,12 +24,53 @@
  *   bun scripts/lifecycle-sync-audit.ts --json
  *   bun scripts/lifecycle-sync-audit.ts --fix
  *
+ * v1.26.0 (2026-12-07, design docs/designs/2026-12-07-orca-multi-tool-tier-routing-design.md
+ *          §17.3 / §20 row 20): Check X's INTENTIONAL_CROSS_REFS gains
+ *          `orca-dispatch:upgrade-project` — the L1-delivered orca-dispatch.ts
+ *          carries the design-mandated exit-2 refusal string naming the
+ *          workspace-root `upgrade-project.ts` remedy for a checkout without an
+ *          `orca_routes` block. String mention only (the hint never executes the
+ *          L0-only upgrade engine; a project receives the routes when the fleet
+ *          checkout runs that upgrade). Detection semantics unchanged.
+ *
+ * v1.25.0 (2026-12-06, design docs/designs/2026-12-06-country-asset-drift-gate-design.md):
+ *          Check X's INTENTIONAL_CROSS_REFS gains `audit:audit-country-assets` — the
+ *          new country-scoped asset / profile drift gate lives in audit.ts behind an
+ *          existsSync guard on BOTH the L0-only auditor and the fleet root `Projects/`,
+ *          so a delivered copy in an L1 template or L3 project never executes it (the
+ *          script does not exist there and there is no fleet to scan). Same
+ *          existsSync-guarded cross-ref class as audit:check-upgrade-coverage.
+ *          Detection semantics unchanged.
+ *
  * v1.22.0 (2026-11-16, T-20261114-009 item 4 — spec
  *          docs/designs/2026-11-16-governance-batch-design.md): Check I consumes the
  *          governance-hook presence arm (lib/hook-dedupe.ts v1.3.0) — missing and
  *          matcher-mismatch findings report at ERROR level.
  *
- * @version 1.24.1
+ * @version 1.27.1
+ * v1.27.1 (2026-12-14, T-20261214-002): Check X's INTENTIONAL_CROSS_REFS gains
+ *          `dev-sync:sync-skills-to-l2` — the new pre/post-convergence shadow
+ *          heal steps (3.89c, 4.62b) invokes the L0-only L1→L2 healer behind an
+ *          existsSync guard on both `templates/` and the script itself, so a
+ *          delivered copy in an L1 template or L3 project skips cleanly (same
+ *          existsSync-guarded class as dev-sync:sync-skill-registries).
+ *          Data-only allowlist addition; detection semantics unchanged.
+ * v1.27.0 (2026-12-07, T-20261005-022 — spec
+ *          docs/designs/2026-12-07-stable-operational-readiness-design.md): Check X
+ *          INTENTIONAL_CROSS_REFS gains the three L0-only references the L1-delivered
+ *          validate-variant-readiness.ts carries by contract — upgrade-project,
+ *          validate-variant-claims, fleet-script-parity. The readiness profile is a
+ *          workspace-root operation; every command-backed row is existsSync-guarded
+ *          (hasWorkspaceScript) and SKIPs in an L1/project context, so the delivered
+ *          copy never executes an absent L0 script.
+ * v1.24.2 (2026-12-05, CodeQL js/incomplete-sanitization): the registry-row version
+ *          regex now escapes all regex metacharacters in registryVersion, not just dots.
+ * v1.24.1 (2026-12-02, U-20261201-002 — spec
+ *          docs/designs/2026-12-02-root-dependency-free-audit-chain-design.md):
+ *          replaced js-yaml with the shared dependency-free loadYamlSubset
+ *          engine (scripts/helpers/pm-md-parser.ts) so audit.ts's spawned
+ *          lifecycle-sync-audit, agent-lifecycle-audit, and skill-lifecycle-audit
+ *          gates run with only the root package.json installed.
  * v1.24.0 (2026-11-29, T-20261129-028 — spec
  *          docs/designs/2026-11-29-ticket-store-root-resolution-design.md):
  *          Check X's INTENTIONAL_CROSS_REFS gains `dev-sync:ticket` and
@@ -221,7 +262,7 @@ import { join, basename } from "node:path";
 import { execFileSync } from "node:child_process";
 import { cwd } from "node:process";
 import { createHash } from "node:crypto";
-import { load as loadYaml } from "js-yaml";
+import { loadYamlSubset as loadYaml } from "./helpers/pm-md-parser.ts";
 import { scrubConstitutionRefs } from "./lib/constitution-scrub.ts";
 import { parseIntentionalDuplicateLine } from "./helpers/markers.ts";
 import { analyzeClaudeHookDrift } from "./lib/hook-dedupe.ts";
@@ -1578,6 +1619,9 @@ const INTENTIONAL_CROSS_REFS = new Set([
   "pre-commit:validate-templates", // pre-commit.ts: guarded by existsSync — skipped when L0 script absent
   "pre-commit:fix-script-versions", // pre-commit.ts: guarded by existsSync — string in error hint only
   "verify-skills:upgrade-project", // verify-skills.ts: warning string mention only
+  "validate-variant-readiness:upgrade-project", // L0-workflow coordination; existsSync-guarded SKIP in L1/project contexts (T-20261005-022)
+  "validate-variant-readiness:validate-variant-claims", // L0-workflow coordination; existsSync-guarded SKIP in L1/project contexts (T-20261005-022)
+  "validate-variant-readiness:fleet-script-parity", // L0-workflow coordination; the row runs the FLEET checkout's own script, absent in projects (T-20261005-022)
   "upgrade-project:helpers/write-scripts-snapshot", // upgrade-project.ts: post-upgrade snapshot regeneration spawns the L0-only helper behind an existsSync guard (T-20261011-014 landing)
   "audit:spec-register", // audit.ts: string mention in warning message only (--spec-check mode)
   "audit:upgrade-project",
@@ -1593,11 +1637,14 @@ const INTENTIONAL_CROSS_REFS = new Set([
   "dev-sync:generate-skill-graph", // dev-sync.ts step 4.65: guarded by existsSync — skipped when L0 generator absent (ADR-0060 skill graph gate; scaffolded projects ship no skill graph tooling)
   "dev-sync:verify-skill-graph", // dev-sync.ts step 4.65: guarded by existsSync — skipped when L0 verifier absent (ADR-0060 skill graph gate; scaffolded projects ship no skill graph tooling)
   "dev-sync:sync-template-deps", // dev-sync.ts step 4.52: called only inside isWorkspaceRoot guard (same shape as dev-sync:propagate-to-templates; template dep mirror is L0-only tooling)
+  "dev-sync:sync-skills-to-l2", // dev-sync.ts steps 3.89c/4.62b: guarded by existsSync("templates") + existsSync("scripts/sync-skills-to-l2.ts") — the L1→L2 shadow healer is workspace-root-only tooling and a delivered copy skips cleanly (T-20261214-002, spec docs/designs/2026-12-14-skill-surface-preconvergence-design.md)
   "dev-sync:skill-dependency-analysis", // dev-sync.ts step 3.96c: full health report pass is non-fatal + existsSync-guarded; skill-session-review.ts itself is L0+L1 (ADR-0067) so needs no entry
   "skill-session-review:skill-dependency-analysis", // skill-session-review.ts: per-skill re-analysis is existsSync-guarded (import.meta.dir sibling check) and skips in L1/L3 where the analyzer is absent (ADR-0067 §Decision 5)
   "audit:sync-template-deps", // audit.ts: string mention in FAIL fix hint only; checkTemplateDependencyMirror skips entirely when templates/common/package.json is absent (L1/L3)
   "upgrade-project:validate-variant-readiness", // upgrade-project.ts: Variant Readiness Gate is existsSync-guarded — the gate runs only at a workspace root where the L0 validator exists (surfaced when the L1 copy caught up to v1.18.0)
   "audit:check-upgrade-coverage", // audit.ts: upgrade coverage gate (ADR-0073) is existsSync-guarded — the checker is L0-only and the gate self-skips when scripts/check-upgrade-coverage.ts is absent (L1/L3 projects)
+  "audit:audit-country-assets", // audit.ts: country-scoped asset / profile drift gate (v2.77.0, design 2026-12-06-country-asset-drift-gate-design.md) is existsSync-guarded on BOTH the L0-only auditor and the fleet root Projects/ — only a workspace checkout runs it; L1/L3 copies have neither and self-skip
+  "orca-dispatch:upgrade-project", // orca-dispatch.ts: exit-2 refusal string only (design 2026-12-07-orca-multi-tool-tier-routing §17.3) — guidance TEXT naming the workspace-root upgrade path an operator runs from the fleet checkout; the hint never executes the L0-only script, and a delivered project receives orca_routes through that upgrade run
 ]);
 
 function runCheckX(): SyncIssue[] {
@@ -1888,9 +1935,8 @@ function applyFix(checkAIssues: SyncIssue[]): void {
     // Row format: | `scriptName` | source | version | ...
     // We use a regex to find the row and replace only the version column.
     const escapedName = scriptName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const rowRegex = new RegExp(
-      `(\\|\\s*\`${escapedName}\`\\s*\\|[^|]+\\|\\s*)${registryVersion.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\s*\\|)`,
-    );
+    const escapedVersion = registryVersion.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const rowRegex = new RegExp(`(\\|\\s*\`${escapedName}\`\\s*\\|[^|]+\\|\\s*)${escapedVersion}(\\s*\\|)`);
 
     if (rowRegex.test(content)) {
       content = content.replace(rowRegex, `$1${fileVersion}$2`);

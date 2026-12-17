@@ -128,6 +128,16 @@
             "statusMessage": "Checking Agent dispatch model tier..."
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/orca-model-gate.ts\"",
+            "timeout": 10,
+            "statusMessage": "Checking Orca dispatch model flag..."
+          }
+        ]
       }
     ],
     "TeammateIdle": [
@@ -158,7 +168,9 @@
           }
         ]
       }
-    ]
+    ],
+    "UserPromptSubmit": [],
+    "Stop": []
   },
   "enableAllProjectMcpServers": true,
   "effortLevel": "high",
@@ -169,6 +181,7 @@
       "Bash(bun run agent:verify *)",
       "Bash(bun scripts/validate-templates.ts *)",
       "WebSearch(*)",
+      "Bash(trail:*)",
       "Bash(curl -sI *)",
       "WebFetch(*)"
     ],

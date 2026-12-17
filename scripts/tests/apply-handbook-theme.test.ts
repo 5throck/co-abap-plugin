@@ -1,4 +1,4 @@
-// @version 1.0.1
+// @version 1.1.0
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { existsSync, readFileSync, rmSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -165,8 +165,8 @@ describe("apply-handbook-theme.ts", () => {
     const css = readFileSync(join(tmpDir, "docs", "assets", "css", "handbook-variables.css"), "utf-8");
 
     // Native theme uses lighter callout backgrounds than Azure
-    expect(css).toContain("--bg-info: #f0f7ff");   // Azure uses #ddf4ff
-    expect(css).toContain("--bg-warn: #fff8f8");   // Azure uses #fff1c5
+    expect(css).toContain("--bg-info: #f0f7ff"); // Azure uses #ddf4ff
+    expect(css).toContain("--bg-warn: #fff8f8"); // Azure uses #fff1c5
     expect(css).toContain("--bg-success: #f0fff4"); // Azure uses #dafbe1
   });
 
@@ -180,5 +180,16 @@ describe("apply-handbook-theme.ts", () => {
       exitCode = e.status ?? 1;
     }
     expect(exitCode).not.toBe(0);
+  });
+
+  test("every theme defines --badge-red-border in light and dark, and Noto Sans JP in the base font stack", () => {
+    for (const theme of ["azure", "graphite", "teal", "amber", "indigo", "native"]) {
+      execSync(`bun run ${SCRIPT} --project ${tmpDir} --theme ${theme}`, { stdio: "pipe" });
+      const css = readFileSync(join(tmpDir, "docs", "assets", "css", "handbook-variables.css"), "utf-8");
+      const [light, dark] = css.split(/\n\.dark \{/);
+      expect(light, `${theme} light`).toContain("--badge-red-border:");
+      expect(dark, `${theme} dark`).toContain("--badge-red-border:");
+      expect(light, `${theme} font`).toMatch(/--font-family: [^;]*'Noto Sans KR', 'Noto Sans JP'/);
+    }
   });
 });
