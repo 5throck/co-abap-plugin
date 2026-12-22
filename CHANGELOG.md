@@ -8,6 +8,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- **[2026-12-22]**: feat(models): **refresh Claude 3-tier mapping to `claude-opus-5-6` (High) / `claude-sonnet-5-6` (Medium); Low stays `claude-haiku-5-5`.** Updated `docs/workspace-schema.json`, tier-model prose in `AGENTS.md`, `CLAUDE.md`, `docs/context.md`, execution-plan templates, user guides, and regenerated `docs/VERSION_MANIFEST.md`. Design `docs/designs/2026-12-22-claude-5-6-tier-model-refresh-design.md`. | automation-engineer
 - **[2026-12-17]**: chore(upgrade): **sanctioned one-off template upgrade 0.32.2 → 0.34.0 (Backport-Source: co-abap@0c4bc3742).** Templates, scripts, skills, mirrors and docs refreshed; plugin identity guardrails (ADR-0003) applied — re-delivered workspace-only trees (`procedures/`, `schemas/`), unsupported `opencode.json`, and the two removed workspace skills (`source-command-celebrate`, `update-bun-packages` incl. mirrors) were not kept; the custom plugin `.github/workflows/auto-merge.yml` was preserved; 11 deliberately deleted paths were tombstoned; the `CLAUDE.md` skeleton conflict is preserved (option a); the four conflict files superseded by the template (`agent-lifecycle-audit.ts`, `lifecycle-sync-audit.ts`, `skill-session-review.ts`, `skills/project-review/SKILL.md`) and `docs/context.md` took the template copy.
 
 - **[2026-12-17]**: fix(hooks): dedupe Claude/Gemini hook registrations and resolve every hook script command through `${CLAUDE_PROJECT_DIR:-.}` (T-20261215-002).

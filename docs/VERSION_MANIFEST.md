@@ -19,28 +19,28 @@
 
 | Name | File | Tier | Model | Last Modified |
 |------|------|------|-------|---------------|
-| architect | agents/architect.md | high | claude-opus-5-5 | 2026-11-29 |
-| automation-engineer | agents/automation-engineer.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| co-analyst | agents/co-analyst.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| architect | agents/architect.md | high | claude-opus-5-6 | 2026-11-29 |
+| automation-engineer | agents/automation-engineer.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| co-analyst | agents/co-analyst.md | medium | claude-sonnet-5-6 | 2026-11-29 |
 | code-writer | agents/code-writer.md | low | claude-haiku-5-5 | 2026-11-29 |
-| contract-gate-engineer | agents/contract-gate-engineer.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| dba | agents/dba.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| design-system-lead | agents/design-system-lead.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| devops-admin | agents/devops-admin.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| fi-analyst | agents/fi-analyst.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| fiori-developer | agents/fiori-developer.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| form-expert | agents/form-expert.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| contract-gate-engineer | agents/contract-gate-engineer.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| dba | agents/dba.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| design-system-lead | agents/design-system-lead.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| devops-admin | agents/devops-admin.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| fi-analyst | agents/fi-analyst.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| fiori-developer | agents/fiori-developer.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| form-expert | agents/form-expert.md | medium | claude-sonnet-5-6 | 2026-11-29 |
 | gui-scripter | agents/gui-scripter.md | low | claude-haiku-5-5 | 2026-11-29 |
-| i18n-specialist | agents/i18n-specialist.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| interface-expert | agents/interface-expert.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| le-analyst | agents/le-analyst.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| mm-analyst | agents/mm-analyst.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| pm | agents/pm.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| pp-analyst | agents/pp-analyst.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| read-only-analyst | agents/read-only-analyst.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| sap-investigator | agents/sap-investigator.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| schema-inspector | agents/schema-inspector.md | medium | claude-sonnet-5-5 | 2026-11-29 |
-| sd-analyst | agents/sd-analyst.md | medium | claude-sonnet-5-5 | 2026-11-29 |
+| i18n-specialist | agents/i18n-specialist.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| interface-expert | agents/interface-expert.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| le-analyst | agents/le-analyst.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| mm-analyst | agents/mm-analyst.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| pm | agents/pm.md | medium | claude-sonnet-5-6 | 2026-12-17 |
+| pp-analyst | agents/pp-analyst.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| read-only-analyst | agents/read-only-analyst.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| sap-investigator | agents/sap-investigator.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| schema-inspector | agents/schema-inspector.md | medium | claude-sonnet-5-6 | 2026-11-29 |
+| sd-analyst | agents/sd-analyst.md | medium | claude-sonnet-5-6 | 2026-11-29 |
 | security-monitor | agents/security-monitor.md | low | claude-haiku-5-5 | 2026-11-29 |
 | test-runner | agents/test-runner.md | low | claude-haiku-5-5 | 2026-11-29 |
 
