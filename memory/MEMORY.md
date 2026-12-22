@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-22](2026-12-22.md) | feat(models): refresh Claude 3-tier mapping to opus-5-6 / sonnet-5-6 |
 | [2026-12-17](2026-12-17.md) | fix(hooks): dedupe settings hooks and resolve commands through project dir |
 | 2026-12-05 | chore(config): enable context mode plugin |
 | 2026-12-03 | chore(config): sync settings, bump bun-types and js-yaml, record Dependabot design hold |

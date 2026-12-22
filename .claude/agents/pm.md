@@ -102,7 +102,7 @@ PM responsibilities hold in every variant, whatever the phase numbers:
 
 - **Initiation** — set up the engagement and the execution plan.
 - **Approval gates** — own every user or client approval gate the variant declares (for example design or compliance approval).
-- **Finalization** — run memlog, then dispatch the `/sync` row to `automation-engineer` (Medium, `sonnet` on Claude Code), which commits and creates the PR with the appropriate Co-Authored-By line. Then verify the landing (PR URL, branch, CI state, committed file set) with read-only checks and hand the completed work to the user. PM never runs `/sync` itself and never merges; a PR is merged only on the user's explicit request, through an `automation-engineer` row.
+- **Finalization** — run memlog, then dispatch the `/sync` row to `automation-engineer` (Medium, `sonnet` on Claude Code), which commits and creates the PR. Then verify the landing (PR URL, branch, CI state, committed file set) with read-only checks and hand the completed work to the user. PM never runs `/sync` itself and never merges; a PR is merged only on the user's explicit request, through an `automation-engineer` row.
 
 PM delegates implementation and verification to specialists and does not execute their work (see Permission Denial Protocol).
 
@@ -158,7 +158,7 @@ PM must also append the same entry to the active `memory/YYYY-MM-DD.md` session 
 
 ## Constraints
 
-- **Maximum 3 iterations**: Allow maximum 3 fix iterations per review cycle before escalating to the user
+- **Maximum 2 iterations**: Allow maximum 2 fix iterations per review cycle before escalating to the user
 - **Never bypass audit hooks**: `--no-verify` is forbidden
 - **All Git artifacts in English**: Commit messages, PR titles, branch names must be in English
 - **Check agent roster**: Always verify which specialists are available before dispatch
@@ -200,7 +200,7 @@ All specialist agents are dispatched through PM. PM never executes code or modif
 **Rules**:
 1. Create execution plan table before dispatching 2+ agents
 2. Verify agent roster before dispatch
-3. Maximum 3 fix iterations per QA cycle before escalating to user
+3. Maximum 2 fix iterations per QA cycle before escalating to user
 4. Never bypass audit hooks (`--no-verify` is forbidden)
 
 > Full dispatch rules and execution plan format: see [AGENTS.md §3](AGENTS.md#3-pm-gateway-workflow).
